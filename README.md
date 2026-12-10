@@ -65,11 +65,11 @@ This is an intended mechanism, not a result established by the initial evaluatio
 
 ## Novelty boundary
 
-The individual ideas in Adaptive-HCI are informed by existing research on interactive reasoning, personalization controls, explanations during ongoing agent work, and human–agent collaboration.
+The individual ideas in Adaptive-HCI are informed by existing research on interactive reasoning, personalization controls, explanations during ongoing agent work, human–agent collaboration, and curated reasoning for design-intent formation. DesignerlyLoop is a particularly close point of comparison: it already explores inspecting, reorganising, and selectively regenerating reasoning structures. Hippo and DuetUI also overlap with aspects of inspectability and user steering.
 
-The intended contribution is to investigate their combination in an adaptive task workflow: clarify material ambiguity, vary visible structure with task complexity, and support revision when intent changes.
+The intended contribution is therefore not the invention of these individual mechanisms or the claim that combining them is automatically novel. It is the particular design synthesis explored here: using ambiguity and task complexity as separate signals for choosing the initial level of support, while considering how users can revise a multi-step task without unnecessarily discarding unaffected work.
 
-The current project does **not** establish that the combined framework is novel, that any individual mechanism is effective, or that the design improves human interaction outcomes. A stronger novelty claim would require a fuller comparison with the related literature and a validated evaluation.
+The current project does **not** establish that this synthesis is novel or that it improves human interaction outcomes. A stronger novelty claim would require a fuller comparison with related work. Claims about effectiveness would require an appropriate evaluation.
 
 ## Hypotheses and initial evaluation
 
