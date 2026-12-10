@@ -87,7 +87,7 @@ An initial automated evaluation was reported as completing **60 trial cells** us
 | **H2 — Routing** | Runtime complexity differed from authored labels in **3 of 12** scenarios; ambiguity was missed in **2 of 12**. |
 | **H3 — Selective continuation** | **0 of 6** assigned cases completed selectively; all fell back to full regeneration. |
 
-The H3 fallback used a different procedure from the full-regeneration baseline. The original run therefore cannot support a valid selective-versus-full-regeneration comparison.
+The selective-continuation arm used a fallback that re-executed steps from the prior snapshot. The full-regeneration baseline instead generated a new plan and executed it. These procedures were not equivalent, so the original run cannot support a valid selective-versus-full-regeneration comparison.
 
 The available summary does not fully explain how the H1, H2, and H3 subsets relate to all 60 trial cells. Authored scenario labels are reference expectations, not independently established ground truth.
 
