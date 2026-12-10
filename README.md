@@ -87,7 +87,7 @@ An initial automated evaluation was reported as completing **60 trial cells** us
 |---|---|
 | **H1 — Clarification** | The clarification card appeared in **4 of 6** intended cases. |
 | **H2 — Routing** | Runtime complexity differed from authored labels in **3 of 12** scenarios; ambiguity was missed in **2 of 12**. |
-| **H3 — Selective continuation** | **0 of 6** assigned cases completed selectively; all fell back to full regeneration. |
+| **H3 — Selective continuation** | **0 of 6** assigned cases completed selectively. All used a fallback that re-executed steps from the prior snapshot; the baseline generated a new plan. |
 
 The selective-continuation arm used a fallback that re-executed steps from the prior snapshot. The full-regeneration baseline instead generated a new plan and executed it. These procedures were not equivalent, so the original run cannot support a valid selective-versus-full-regeneration comparison.
 
