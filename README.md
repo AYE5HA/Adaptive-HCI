@@ -1,104 +1,105 @@
-# Adaptive-HCI
-### Exploring adaptive control in human–AI task steering
+# Adaptive-HCI: Adaptive Mixed-Initiative Control for AI Task Steering
 
-**How can an AI interface make progress independently while giving users meaningful control when they need it?**
+Adaptive-HCI investigates how an AI interface can adjust the guidance and control it provides as task requirements and user intent change.
 
-Adaptive-HCI explores this question through a mixed-initiative workspace for multi-step tasks. The project brings together three interaction mechanisms: clarifying unclear goals, adapting visible task detail to task complexity, and allowing users to change direction while a task is in progress.
+The project began with a broader question about the balance between automation and manual steering. It developed into a proposed interaction framework combining goal clarification, complexity-aware task presentation, and mid-task revision. An initial research prototype and automated, scenario-based evaluation were subsequently reported.
 
-I developed the interaction design and research prototype, then examined its behaviour through an initial automated evaluation.
+## Research question and scope
 
-**Status:** Paused after the initial evaluation. The run exposed implementation and treatment-fidelity gaps; subsequent changes were started but were not fully verified.
+**How does an adaptive mixed-initiative interface—using goal clarification, complexity-aware task presentation, and mid-task revision—affect goal alignment, steering effort, and information presentation compared with more static or fully autonomous workflows?**
 
-## The problem
+The broader question concerns human–AI interaction. The initial evaluation addressed a narrower system-level question: **whether the intended interaction mechanisms were delivered in the authored scenarios.** It does not establish human usability, perceived cognitive load, or the effectiveness of the proposed design.
 
-When people use AI for multi-step tasks, they may not know exactly what they want at the beginning. Their goals can become clearer—or change—while the system is working.
+See [Research design](docs/research-design.md) for the design decisions and hypotheses, and the [Evaluation report](docs/evaluation-report.md) for the reported run and its limitations.
 
-Two interaction patterns can make this difficult:
+**Current status:** Paused after the initial automated evaluation. The run exposed implementation and treatment-fidelity gaps; subsequent changes were started but were not fully verified.
 
-- **Full automation:** the system moves forward, but the user may only notice an incorrect assumption after the work is complete.
-- **Continuous manual steering:** the user retains control, but inspecting and guiding every step can become unnecessary work.
+## Research context
 
-The challenge is not simply to give users more control. It is to make the right kind of control available at the right time, without making every task feel complicated.
+The design draws on related work in interactive reasoning, steerable chatbot controls, asynchronous agent interaction, and human–agent co-generation:
 
-## From literature to design
+- **[Interactive Reasoning](https://arxiv.org/abs/2506.23678)** explores how users can inspect and modify structured representations of model reasoning. It motivated the question of how users might inspect and correct intermediate task information.
+- **[Steerable Chatbots](https://arxiv.org/abs/2505.04260)** explores personalization controls that vary in user agency and adaptivity. It informed the broader question of how control can be distributed between the user and the system.
+- **[AsyncVoice Agent](https://arxiv.org/abs/2510.16156)** explores real-time explanation and interruption during ongoing agent work. It highlighted the importance of user intervention while a task is still in progress.
+- **[DuetUI](https://arxiv.org/abs/2509.13444)** investigates human–agent co-generation through a bidirectional interaction loop. It informed the idea of treating the interface as part of an ongoing collaboration, rather than only as a display of generated output.
 
-I explored research on interactive reasoning, steerable chatbot controls, explanations during ongoing agent work, and human–agent co-generation of task interfaces. These papers approach different parts of the interaction problem:
+These works address related aspects of human–AI interaction; they do not establish the novelty of this project. The paper-by-paper discussion and design implications are in [Literature and design rationale](docs/literature-and-design-rationale.md).
 
-| Paper | What it investigates | How it informed this project |
-|---|---|---|
-| [Interactive Reasoning: Visualizing and Controlling Chain-of-Thought Reasoning in Large Language Models](https://arxiv.org/abs/2506.23678) (Pang et al., 2025) | Organising model reasoning into an interactive structure that users can inspect and modify. | Motivated inspectable task structure and opportunities for user correction. Adaptive-HCI presents plans, steps, and progress summaries; it does not expose private model chain-of-thought. |
-| [Steerable Chatbots: Exploring Personalization Control Interfaces via LLM Activation Steering](https://doi.org/10.1145/3830398.3830533) (Bo et al., UIST 2026) | Personalisation controls that explore different balances of user agency and system adaptivity. | Helped frame control as something that can vary between system-led and user-led interaction, rather than a fixed choice between automation and manual control. The project does not implement activation steering. |
-| [AsyncVoice Agent: Real-Time Explanation for LLM Planning and Reasoning](https://arxiv.org/abs/2510.16156) (Lin et al., 2025) | An asynchronous agent interface that supports ongoing explanation, interruption, and user steering while inference continues. | Informed the importance of intervention during ongoing work, rather than limiting user correction to the beginning or end of a task. |
-| [DuetUI: A Bidirectional Context Loop for Human-Agent Co-Generation of Task-Oriented Interfaces](https://arxiv.org/abs/2509.13444) (Xu et al., 2025) | A bidirectional interaction in which agent-generated interfaces and users' direct manipulation inform one another. | Informed the idea of treating the interface as an active part of the collaboration loop, where user input can redirect the agent as the task evolves. |
+## Proposed interaction framework
 
-**The design direction emerged from the connection between these ideas:** inspectability, adjustable agency, interruption, and bidirectional interaction are related, but they are not the same mechanism. Adaptive-HCI brings them into one task workflow and asks when each kind of support should be available.
+The proposed framework combines several mechanisms in one task workspace:
 
-A further design decision was to distinguish **ambiguity from complexity**. A request can be simple but unclear, or complex but sufficiently specified. That distinction led to the two-axis task-state matrix below. The papers informed the interaction direction; the matrix and the combination of mechanisms are the design synthesis explored in this project.
+| Mechanism | Intended role |
+|---|---|
+| **Goal clarification** | Identify materially unclear intent and offer a focused clarification before proceeding. |
+| **Complexity-aware presentation** | Adjust the amount of visible task structure and steering controls according to the task. |
+| **Mid-task revision** | Let the user pause at a step boundary and update their intent. |
+| **Selective continuation** | Preserve unaffected work and regenerate affected steps when their dependencies can be identified reliably. |
+| **Full-regeneration fallback** | Regenerate more broadly when the effect of a change cannot be mapped with sufficient confidence. |
 
-For the paper-by-paper design rationale, see [Literature and design rationale](docs/literature-and-design-rationale.md).
-
-## A key distinction: ambiguity is not complexity
-
-| | Clear goal | Unclear goal |
-|---|---|---|
-| **Simple task** | Begin with a compact view. | Offer focused clarification, then use a compact view. |
-| **Complex task** | Show a structured plan and relevant controls. | Clarify material gaps, then show a structured plan and relevant controls. |
-
-This matrix is a starting point, not a restriction. Users should still be able to request more or less detail or intervene when they need to.
-
-## The proposed interaction
-
-1. **Clarify when an assumption matters.** If an important part of the goal is unclear, offer a focused clarification rather than turning every request into a questionnaire.
-2. **Match visible detail to the task.** Use a compact presentation for straightforward tasks and a structured plan for tasks with more constraints or dependencies.
-3. **Allow changes without necessarily starting over.** Let the user pause at a safe step boundary and update their intent. Identify affected steps and dependencies, preserve unaffected work when that mapping is reliable, and regenerate what needs to change. If mapping is uncertain, use a transparent full-regeneration fallback.
+The intended interaction sits between fully autonomous execution and continuous manual steering. The system can progress without requiring approval at every step, while the user retains opportunities to inspect and intervene.
 
 The interface presents **task plans, steps, and progress summaries**. It does not claim to expose a model's private chain-of-thought.
 
-## Research question
+### Ambiguity and complexity
 
-How does an adaptive mixed-initiative interface—using goal clarification, complexity-aware task presentation, and mid-task revision—affect goal alignment, steering effort, and information presentation compared with more static or fully autonomous workflows?
+A central design decision is to treat ambiguity and complexity as separate dimensions. A simple request can be unclear, while a complex task can be well specified.
 
-The project examines three hypotheses:
+| | Clear goal | Unclear goal |
+|---|---|---|
+| **Simple task** | Start with a compact view. | Offer clarification, then use a compact view. |
+| **Complex task** | Show a structured plan and controls. | Clarify important gaps, then show a structured plan and controls. |
 
-- **H1 — Clarification:** Focused clarification can improve goal alignment and reduce later corrections when the initial request is ambiguous.
-- **H2 — Complexity adaptation:** Adapting visible task structure to complexity can reduce unnecessary interaction and information while maintaining task quality.
-- **H3 — Mid-task revision:** Selective continuation can reduce unnecessary regeneration after an intent change while maintaining task quality.
+The matrix describes an initial interaction strategy, not a restriction on the user. The user should still be able to request more or less detail and intervene when needed.
 
-These are hypotheses to investigate, not established findings. The current evaluation operationalised task complexity; it did not establish a separate user-complexity model.
+The current research direction focuses on **task complexity**. It does not establish a separate model of user complexity.
 
-## Initial automated evaluation
+### Selective continuation
 
-An initial scenario-based evaluation was reported as completing **60 trial cells** using live Gemini calls.
+The proposed revision mechanism represents a task as steps with explicit dependencies. When the user changes an instruction, the system identifies affected steps and their downstream dependants, then preserves unaffected completed work where the mapping is reliable.
 
-| Mechanism | Reported observation |
+For example, if the budget in a travel plan changes, a budget-dependent flight selection may need revision while an independently specified travel date may remain unchanged. Whether a step can actually be preserved depends on the task and its dependencies.
+
+This is an intended mechanism, not a result established by the initial evaluation. The reported run did not successfully complete any assigned selective-continuation case.
+
+## Novelty boundary
+
+The individual ideas in Adaptive-HCI are informed by existing research on interactive reasoning, personalization controls, explanations during ongoing agent work, and human–agent collaboration.
+
+The intended contribution is to investigate their combination in an adaptive task workflow: clarify material ambiguity, vary visible structure with task complexity, and support revision when intent changes.
+
+The current project does **not** establish that the combined framework is novel, that any individual mechanism is effective, or that the design improves human interaction outcomes. A stronger novelty claim would require a fuller comparison with the related literature and a validated evaluation.
+
+## Hypotheses and initial evaluation
+
+The project is organised around three hypothesis areas:
+
+- **H1 — Clarification:** Whether focused clarification improves goal alignment and reduces later correction when the initial request is ambiguous.
+- **H2 — Complexity adaptation:** Whether adapting visible task structure reduces unnecessary interaction and information while maintaining task quality.
+- **H3 — Mid-task revision:** Whether selective continuation reduces unnecessary regeneration while maintaining task quality after an intent change.
+
+An initial automated evaluation was reported as completing **60 trial cells** using live Gemini calls.
+
+| Mechanism | Initial observation |
 |---|---|
-| **H1 — Clarification** | The card appeared in **4 of 6** intended clarification cases. |
-| **H2 — Routing** | Runtime complexity differed from authored scenario labels in **3 of 12** scenarios; ambiguity was missed in **2 of 12**. |
+| **H1 — Clarification** | The clarification card appeared in **4 of 6** intended cases. |
+| **H2 — Routing** | Runtime complexity differed from authored labels in **3 of 12** scenarios; ambiguity was missed in **2 of 12**. |
 | **H3 — Selective continuation** | **0 of 6** assigned cases completed selectively; all fell back to full regeneration. |
 
-The H3 fallback also used a different procedure from the full-regeneration baseline. The original run therefore cannot support a valid comparison between selective and full regeneration.
+The H3 fallback used a different procedure from the full-regeneration baseline. The original run therefore cannot support a valid selective-versus-full-regeneration comparison.
 
-These findings are diagnostic. They do **not** show that the hypotheses are supported or disproved. They show that the intended interactions were not delivered reliably enough for their effects to be compared meaningfully. Authored scenario labels are reference expectations, not independently established ground truth.
+The available summary does not fully explain how the H1, H2, and H3 subsets relate to all 60 trial cells. Authored scenario labels are reference expectations, not independently established ground truth.
 
-The available summary does not fully explain how the reported H1, H2, and H3 subsets relate to all 60 trial cells. See the [evaluation report](docs/evaluation-report.md) for the recorded details and limits.
+**Hypothesis status:** The initial run is diagnostic and does not establish whether H1, H2, or H3 is supported or disproved. The intended interactions must be delivered reliably, and the comparison procedures must be aligned, before their effects can be meaningfully evaluated.
 
-## What the evaluation clarified
+No human participants were involved in the reported evaluation. It therefore does not establish usability, satisfaction, trust, perceived cognitive load, or human task performance.
 
-The initial evaluation made the gap between an interaction idea and a testable implementation concrete:
+## Repository scope
 
-- A clarification mechanism can only be evaluated when it appears in the cases it is intended to address.
-- A complexity rubric depends on the quality of the evidence extracted from a task, not just on a consistent scoring rule.
-- Selective continuation requires reliable mapping between a changed constraint and the steps that depend on it.
-- A fair comparison requires the fallback and baseline procedures to be defined consistently.
+This repository is a **research and evaluation summary**, not a complete reproducible software release.
 
-For me, these are also design lessons: the interaction logic, implementation, and evaluation protocol have to agree with one another.
+- [Literature and design rationale](docs/literature-and-design-rationale.md) — related work and design rationale.
+- [Research design](docs/research-design.md) — research question, interaction framework, and hypotheses.
+- [Evaluation report](docs/evaluation-report.md) — reported evaluation, findings, interpretation, and limitations.
 
-## Repository contents and scope
-
-- [Literature and design rationale](docs/literature-and-design-rationale.md) — selected papers and how they informed the design.
-- [Research design](docs/research-design.md) — research question, design principles, task-state matrix, and hypotheses.
-- [Evaluation report](docs/evaluation-report.md) — initial run, reported observations, interpretation, and limitations.
-
-**This repository is currently a research and evaluation summary, not a complete reproducible software release.** The application source code and raw trial/provider-call records remain in the original project workspace and are not included here. The findings are summarised from the available project records; they have not been independently re-analysed from raw files in this repository.
-
-No human-participant study was conducted in the reported evaluation. The results therefore do not establish human usability, satisfaction, trust, perceived cognitive load, or human task performance.
+The application source code and raw trial/provider-call records remain in the original project workspace and are not included here. The findings have not been independently re-analysed from raw files in this repository.
