@@ -53,6 +53,8 @@ A central design decision is to treat ambiguity and complexity as separate dimen
 
 The matrix describes an initial interaction strategy, not a restriction on the user. The user should still be able to request more or less detail and intervene when needed.
 
+Each mechanism also introduces a trade-off. Clarification can prevent incorrect assumptions but adds an interaction before execution. A compact view can reduce visible information but may hide detail a user wants to inspect. Selective continuation can avoid repeating unaffected work, but an incorrect dependency map can preserve work that should have changed. These trade-offs motivate visible assumptions, user control, and a conservative fallback when the system is uncertain.
+
 The current research direction focuses on **task complexity**. It does not establish a separate model of user complexity.
 
 ### Selective continuation
