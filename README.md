@@ -93,7 +93,7 @@ The repository's evaluation tests encode 60 planned trial records: 12 for H1, 36
 
 **Hypothesis status:** The initial run is diagnostic and does not establish whether H1, H2, or H3 is supported or disproved. The intended interactions must be delivered reliably, and the comparison procedures must be aligned, before their effects can be meaningfully evaluated.
 
-No human participants were involved in the reported evaluation. It therefore does not establish usability, satisfaction, trust, perceived cognitive load, or human task performance.
+The amount of information shown can be recorded using system-level proxies such as displayed words, steps, or controls. Whether a person experiences information overload requires a human-participant measure; that was not assessed in the reported run. No human participants were involved, so the evaluation does not establish usability, satisfaction, trust, perceived cognitive load, or human task performance.
 
 ## Repository scope
 
