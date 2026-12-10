@@ -10,14 +10,17 @@ Adaptive-HCI investigates a mixed-initiative approach: the AI system can plan an
 
 How does an adaptive mixed-initiative interface—using goal clarification, complexity-aware task presentation, and mid-task revision—affect goal alignment, steering effort, and information presentation compared with more static or fully autonomous workflows?
 
+The research question frames a broader human–AI interaction agenda. The initial evaluation was a system-level scenario study and did not measure human experience.
+
 ## Design foundation
 
-The design direction was informed by four selected strands of literature:
+The design direction was informed by five related strands of literature:
 
 - Interactive reasoning and user oversight of intermediate task representations.
 - Steerable chatbot controls and the balance between user agency and system adaptivity.
-- Asynchronous interaction and intervention while agent work is ongoing.
+- Asynchronous interaction and the distinction between interrupting an explanation and steering the underlying task.
 - Bidirectional human–agent co-generation, where user actions can influence subsequent system behaviour.
+- Curated reasoning and the separation of user intent from model-generated structures, including selective regeneration.
 
 The paper-by-paper discussion is in [Literature and design rationale](literature-and-design-rationale.md).
 
@@ -37,6 +40,53 @@ This produces a 2×2 task-state matrix:
 
 The matrix is a routing concept, not a fixed restriction. Users should retain the ability to ask for more or less detail and to intervene when needed.
 
+## Proposed interaction framework
+
+The proposed framework combines three primary interaction decisions and a revision path:
+
+1. Clarify a materially ambiguous goal rather than silently relying on consequential defaults.
+2. Adapt the amount of visible task structure to task complexity.
+3. Allow the user to pause at a safe step boundary and revise the task.
+4. Where a change can be mapped reliably, regenerate affected steps and downstream dependants while preserving unaffected completed work. Use a transparent fallback when the mapping is uncertain.
+
+The intended interaction flow is shown below. It is a **design proposal**, not a verified implementation architecture.
+
+```mermaid
+flowchart TD
+    A[User request] --> B[Assess ambiguity and task complexity]
+    B --> C{Material ambiguity?}
+    C -- Yes --> D[Offer focused clarification]
+    C -- No --> E[Continue with visible assumptions]
+    D --> F[Set task intent]
+    E --> F
+    F --> G{Task complexity?}
+    G -- Simple --> H[Compact task presentation]
+    G -- Complex --> I[Structured plan and controls]
+    H --> J[Execute and show progress]
+    I --> J
+    J --> K{User changes intent?}
+    K -- No --> L[Complete task]
+    K -- Yes --> M[Pause at a safe step boundary]
+    M --> N[Map affected steps and dependencies]
+    N --> O{Mapping reliable?}
+    O -- Yes --> P[Selective continuation]
+    O -- No --> Q[Full-regeneration fallback]
+    P --> L
+    Q --> L
+```
+
+## Design trade-offs
+
+Each mechanism has a cost as well as an intended benefit:
+
+- **Clarification** can prevent a consequential wrong assumption, but it adds an interaction before the task begins.
+- **Compact presentation** can reduce visible information, but it may hide details that a user wants to inspect.
+- **Structured plans** can make dependencies visible, but may introduce unnecessary detail for a straightforward task.
+- **Selective continuation** may avoid repeating unaffected work, but an incorrect dependency map can preserve work that should have changed.
+- **Multiple canvases** can clearly separate user intent from model-generated structure, as explored by DesignerlyLoop, but may also add navigation and context-switching effort. Adaptive-HCI explored a single task workspace as a design choice; this concern was not evaluated as a usability comparison.
+
+These trade-offs motivate visible assumptions, user control, and a conservative fallback when the system is uncertain.
+
 ## Mechanisms under investigation
 
 ### 1. Clarification of ambiguous goals
@@ -49,15 +99,25 @@ Straightforward tasks should receive a compact presentation. Tasks with interact
 
 ### 3. Mid-task revision
 
-Users should be able to pause at a safe step boundary and update their intent. Where affected steps can be identified reliably, the system should regenerate those steps and their downstream dependencies while preserving unaffected completed work. If mapping is uncertain, it should use a transparent full-regeneration fallback.
+The proposed revision mechanism represents a task as steps with dependencies. When the user changes an instruction, it is intended to identify affected steps and their downstream dependants, preserve unaffected completed work where the mapping is reliable, and regenerate what needs to change. If mapping is uncertain, it should use a transparent fallback.
 
-## Hypotheses
+The prototype contains revision and dependency-handling code paths. However, the initial live evaluation did not demonstrate successful selective continuation: all six assigned selective-condition cases used a fallback that re-executed steps from the prior snapshot. This differs from the full-regeneration baseline, which generated a new plan.
 
-- **H1 — Clarification:** A focused clarification step for materially ambiguous requests can reduce downstream correction and improve initial goal alignment.
-- **H2 — Complexity adaptation:** Adapting visible task structure to task complexity can reduce unnecessary interaction and information while maintaining task quality.
-- **H3 — Mid-task revision:** Selective continuation after a change in intent can reduce unnecessary regeneration compared with full regeneration while maintaining task quality.
+## Hypotheses and intended comparisons
+
+The following are the comparisons the research is designed to examine. They describe the intended experimental contrasts; they should not be read as a claim that every contrast was delivered successfully in the initial live run.
+
+- **H1 — Clarification:** Compare a focused clarification step with starting without that clarification for the same materially ambiguous task. The intended question is whether clarification improves initial goal alignment and reduces later correction.
+- **H2 — Complexity adaptation:** Compare complexity-aware presentation with fixed presentation conditions, including static-compact and static-structured views. The intended question is whether adapting the visible structure reduces unnecessary interaction and information while maintaining task quality.
+- **H3 — Mid-task revision:** Compare selective continuation with full regeneration after the same intent change at the same revision checkpoint. The intended question is whether selective continuation can reduce unnecessary regeneration while maintaining task quality.
 
 These are hypotheses to investigate, not established findings.
+
+## Information presentation and information overload
+
+The amount of information displayed can be measured with system-level proxies such as visible words, steps, controls, or interface elements. These measures describe the interface; they do not establish whether a person feels overloaded.
+
+**Perceived information overload requires a human-participant measure.** No such measure was collected in the reported automated evaluation.
 
 ## Scope and implementation boundary
 
