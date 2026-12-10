@@ -61,7 +61,7 @@ The proposed revision mechanism represents a task as steps with explicit depende
 
 For example, if the budget in a travel plan changes, a budget-dependent flight selection may need revision while an independently specified travel date may remain unchanged. Whether a step can actually be preserved depends on the task and its dependencies.
 
-This is an intended mechanism, not a result established by the initial evaluation. The reported run did not successfully complete any assigned selective-continuation case.
+This is an intended mechanism, not a result established by the initial evaluation. The reported run did not successfully complete any assigned selective-continuation case. In all six assigned cases, the selective arm used a fallback that re-executed steps from the prior snapshot. This differed from the full-regeneration baseline, which generated a new plan and executed it; the two procedures are not equivalent.
 
 ## Novelty boundary
 
