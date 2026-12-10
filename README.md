@@ -89,7 +89,7 @@ An initial automated evaluation was reported as completing **60 trial cells** us
 
 The selective-continuation arm used a fallback that re-executed steps from the prior snapshot. The full-regeneration baseline instead generated a new plan and executed it. These procedures were not equivalent, so the original run cannot support a valid selective-versus-full-regeneration comparison.
 
-The available summary does not fully explain how the H1, H2, and H3 subsets relate to all 60 trial cells. Authored scenario labels are reference expectations, not independently established ground truth.
+The repository's evaluation tests encode 60 planned trial records: 12 for H1, 36 for H2, and 12 for H3. The scenario suite contains 12 scenarios, with three scenarios in each ambiguity/complexity cell. The H2 tests include adaptive, static-compact, and static-structured presentation conditions. The exact live-run allocation and per-condition completion should still be checked against the original evaluation runner and raw records. Authored scenario labels are reference expectations, not independently established ground truth.
 
 **Hypothesis status:** The initial run is diagnostic and does not establish whether H1, H2, or H3 is supported or disproved. The intended interactions must be delivered reliably, and the comparison procedures must be aligned, before their effects can be meaningfully evaluated.
 
