@@ -1,0 +1,19 @@
+{
+  "run_id": "gemini-20261209T050106Z-f350a96b",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "application_version": "adaptivehci-d86f9a2b23754173",
+  "suite_version": "1.0",
+  "trial_count": 60,
+  "record_count": 60,
+  "completed_trials": 60,
+  "failed_trials": 0,
+  "provider_call_count": 221,
+  "participants": 0,
+  "started_at": "2026-12-09T05:01:14.965185+00:00",
+  "completed_at": "2026-12-09T05:22:43.514887+00:00",
+  "evaluation_configuration_version": "adaptive-hci-eval-v3",
+  "prompt_schema_version": "task-spec-v1/plan-v1/evaluator-v1",
+  "public_status_note": "Exploratory mixed-version run; raw manifest contains inconsistent completion fields.",
+  "condition_allocation_and_provider_call_logs": "Not published; retained outside the public repository."
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Controlled conditions and evaluation tools for the AdaptiveHCI project">
+  <title>Research Console · AdaptiveHCI</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body data-page="research">
+  <header class="topbar">
+    <a class="brand" href="/">← Task Assistant</a>
+    <span class="mode-badge {% if mode == 'DEMO / SIMULATED' %}is-demo{% endif %}">{{ mode }}</span>
+  </header>
+  <main class="research-main">
+    <section class="research-heading">
+      <p class="eyebrow">CONTROLLED EVALUATION</p>
+      <h1>Research console</h1>
+      <p>Scenario fixtures, experimental conditions, diagnostics, and evaluation runs are available here.</p>
+      <p class="demo-note">Mock runs are deterministic and simulated. They are not participant findings or provider-reported token usage.</p>
+      <p><a class="export-link" href="/api/research/sessions/export">Export timestamped interactive session events (CSV)</a></p>
+    </section>
+
+    <section class="panel" aria-labelledby="scenario-heading">
+      <p class="eyebrow">CONTROLLED SESSION</p>
+      <h2 id="scenario-heading">Choose a scenario and condition</h2>
+      <label for="scenario">Project task suite</label>
+      <select id="scenario"><option value="">Select a scenario</option></select>
+      <label for="task">Scenario prompt (editable for controlled checks)</label>
+      <textarea id="task" rows="3" maxlength="4000"></textarea>
+      <div id="scenario-details" class="scenario-details" aria-live="polite"><p>Select a scenario to inspect its gold labels and rationale.</p></div>
+      <div class="control-grid">
+        <div><label for="interface-condition">Interface condition</label><select id="interface-condition"><option>ADAPTIVE</option><option>STATIC_COMPACT</option><option>STATIC_STRUCTURED</option></select></div>
+        <div><label for="clarification-condition">Clarification condition</label><select id="clarification-condition"><option>WITH_CLARIFICATION</option><option>WITHOUT_CLARIFICATION</option></select></div>
+      </div>
+      <button id="start" class="primary" type="button">Start controlled session</button>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="panel" aria-labelledby="evaluation-heading">
+      <p class="eyebrow">EVALUATION</p>
+      <h2 id="evaluation-heading">Run a hypothesis comparison</h2>
+      <p class="muted">The mock runner uses the project suite and produces descriptive, synthetic records. All 12 scenarios are used for each selected comparison.</p>
+      <label for="hypothesis">Comparison</label>
+      <select id="hypothesis"><option value="ALL">All hypotheses · H1, H2 and H3</option><option value="H1">H1 · Clarification</option><option value="H2">H2 · Adaptive interface</option><option value="H3">H3 · Selective continuation</option></select>
+      <button id="run-evaluation" class="primary" type="button">Run mock evaluation</button>
+      <p id="evaluation-status" class="muted" aria-live="polite"></p>
+      <div id="evaluation-result" class="evaluation-result" hidden></div>
+      <details class="recent-evaluations"><summary>Recent runs and exports</summary>
+        <p class="muted">Keep the condition key separate from blinded reviewers until their review is complete.</p>
+        <button id="refresh-runs" class="secondary" type="button">Refresh runs</button>
+        <ul id="recent-runs"></ul>
+      </details>
+    </section>
+
+    <section id="workspace" class="panel" aria-live="polite" hidden>
+      <div class="workspace-heading"><div><p class="eyebrow">CONTROLLED SESSION</p><h2 id="workspace-title">Task analysis</h2></div><span id="status" class="status"></span></div>
+      <div id="task-summary" class="task-summary"></div>
+      <div id="analysis" class="analysis-grid"></div>
+      <details id="diagnostics"><summary>Runtime diagnostics and gold labels</summary><pre id="diagnostic-data"></pre></details>
+      <div id="clarification" class="clarification" hidden></div>
+      <div id="execution" hidden>
+        <div class="toolbar"><div><h3>Task plan</h3><p id="assumptions" class="muted"></p></div><div class="view-buttons" role="group" aria-label="Task detail"><button data-view="compact">Less detail</button><button data-view="structured">More detail</button></div></div>
+        <ol id="steps" class="steps"></ol>
+        <button id="next-step" class="primary">Continue to next step</button>
+        <div id="revision-box" class="revision-box" hidden>
+          <h3>Pause and change intent</h3><p class="muted">Revisions apply at step boundaries.</p>
+          <label for="revision-text">Change request</label><textarea id="revision-text" rows="3" maxlength="1500"></textarea>
+          <label for="revision-tags">Changed constraint tags</label><select id="revision-tags" multiple size="4"></select>
+          <label for="revision-strategy">Revision condition</label><select id="revision-strategy"><option>SELECTIVE_CONTINUATION</option><option>FULL_REGENERATION</option></select>
+          <button id="apply-revision" class="secondary">Apply revision condition</button>
+        </div>
+        <section id="revision-summary" class="revision-summary" hidden></section>
+        <button id="pause" class="secondary">Pause and revise</button>
+      </div>
+    </section>
+  </main>
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>

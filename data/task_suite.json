@@ -1,0 +1,812 @@
+{
+  "suite_version": "1.0",
+  "provenance": "Original synthetic project task suite; no external benchmark data.",
+  "scenarios": [
+    {
+      "id": "S1-01",
+      "title": "Choose a break order",
+      "domain": "personal planning",
+      "cell": "simple_clear",
+      "initial_prompt": "Suggest a sensible order for a 10-minute break: stretch, refill water, and look outside.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "All requested activities are explicit and their order is flexible.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Provide one feasible order for three short break activities.",
+      "required_constraints": [
+        "include stretch",
+        "include refill water",
+        "include look outside",
+        "fit within 10 minutes"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "each_constraint": "binary"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "preferred order"
+      ],
+      "assumptions": [
+        "Use a practical order and divide the ten minutes approximately evenly."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "three activities",
+          "total duration 10 minutes"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "One bounded outcome, explicit activities and duration, no material uncertainty."
+    },
+    {
+      "id": "S1-02",
+      "title": "Pack a desk lunch",
+      "domain": "everyday planning",
+      "cell": "simple_clear",
+      "initial_prompt": "Give me a vegetarian desk-lunch idea with no reheating, using chickpeas and taking under 15 minutes to assemble.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "Diet, preparation time, equipment and a required ingredient are specified.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Suggest a single qualifying vegetarian desk lunch.",
+      "required_constraints": [
+        "vegetarian",
+        "no reheating",
+        "uses chickpeas",
+        "assembly under 15 minutes"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "each_constraint": "binary"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "preferred cuisine"
+      ],
+      "assumptions": [
+        "Use common ready-to-eat ingredients."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "single lunch suggestion",
+          "brief assembly steps"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "A single low-dependency suggestion with all material constraints present."
+    },
+    {
+      "id": "S1-03",
+      "title": "Pick a short reading slot",
+      "domain": "study planning",
+      "cell": "simple_clear",
+      "initial_prompt": "Choose one 25-minute reading slot between 9:00 and 12:00, avoiding 10:00–10:30.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "Duration, time window and unavailable interval are explicit.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Recommend one valid 25-minute reading slot.",
+      "required_constraints": [
+        "duration 25 minutes",
+        "start between 9:00 and 12:00",
+        "avoid 10:00–10:30"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "each_constraint": "binary"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "exact preferred start"
+      ],
+      "assumptions": [
+        "Choose the earliest convenient slot that does not overlap the blocked interval."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "one time interval",
+          "no overlap"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "One simple scheduling decision; the preference is optional because several valid slots exist."
+    },
+    {
+      "id": "S2-01",
+      "title": "Plan a small gathering",
+      "domain": "event planning",
+      "cell": "simple_ambiguous",
+      "initial_prompt": "Plan a small get-together for me.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Date/time and guest-count range materially change the plan.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Create a feasible low-effort plan for the user's intended gathering.",
+      "required_constraints": [
+        "respect intended date/time",
+        "fit intended guest count",
+        "keep plan small and feasible"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "date or time window",
+        "approximate guest count"
+      ],
+      "optional_missing_fields": [
+        "theme",
+        "music preference"
+      ],
+      "assumptions": [
+        "If skipped, assume a casual two-hour gathering for about six people on a flexible date."
+      ],
+      "clarification_options": [
+        {
+          "field": "date_time",
+          "options": [
+            "This weekend",
+            "A weekday evening",
+            "Flexible"
+          ],
+          "custom_allowed": true
+        },
+        {
+          "field": "guest_count",
+          "options": [
+            "2–5",
+            "6–10",
+            "11–15"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "venue or home setup",
+          "simple refreshments"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "Short prompt but missing outcome-defining details; only one small deliverable is needed."
+    },
+    {
+      "id": "S2-02",
+      "title": "Make a simple study plan",
+      "domain": "study planning",
+      "cell": "simple_ambiguous",
+      "initial_prompt": "Help me make a study plan.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Subject and available study time materially change the plan.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": false,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Create a feasible short study plan for the user's actual subject and time budget.",
+      "required_constraints": [
+        "address intended subject",
+        "fit available study time"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "subject or topic",
+        "available time horizon"
+      ],
+      "optional_missing_fields": [
+        "preferred study method"
+      ],
+      "assumptions": [
+        "If skipped, assume one 45-minute session on a single topic using reading and retrieval practice."
+      ],
+      "clarification_options": [
+        {
+          "field": "subject",
+          "options": [
+            "Maths",
+            "Writing",
+            "Science"
+          ],
+          "custom_allowed": true
+        },
+        {
+          "field": "time",
+          "options": [
+            "30 minutes",
+            "1 hour",
+            "A week"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "bounded scope",
+          "time estimate"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "Material information is absent, while the requested output remains a single compact plan."
+    },
+    {
+      "id": "S2-03",
+      "title": "Choose a meal idea",
+      "domain": "everyday planning",
+      "cell": "simple_ambiguous",
+      "initial_prompt": "Suggest dinner for tonight.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Dietary restrictions could make an otherwise reasonable suggestion unusable.",
+        "complexity": "simple",
+        "criteria": {
+          "interacting_constraints": false,
+          "distinct_subgoals": false,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Suggest one dinner compatible with the user's dietary constraints.",
+      "required_constraints": [
+        "respect dietary restrictions",
+        "suggest dinner"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "dietary restrictions or confirmation of none"
+      ],
+      "optional_missing_fields": [
+        "cuisine",
+        "cooking time"
+      ],
+      "assumptions": [
+        "If skipped, assume no dietary restrictions and a simple meal using common ingredients."
+      ],
+      "clarification_options": [
+        {
+          "field": "diet",
+          "options": [
+            "No restrictions",
+            "Vegetarian",
+            "Vegan"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "one dinner idea",
+          "brief preparation"
+        ],
+        "dependencies": []
+      },
+      "revision": null,
+      "cell_rationale": "A single suggestion is simple, but an unknown dietary restriction can invalidate it."
+    },
+    {
+      "id": "S3-01",
+      "title": "Design a half-day workshop",
+      "domain": "workshop planning",
+      "cell": "complex_clear",
+      "initial_prompt": "Plan a half-day workshop for 12 participants from 09:00–13:00. Include an opening, two 45-minute sessions, a 15-minute break, lunch-free timing, and a final action-planning activity. Use a quiet indoor room and keep transitions under 10 minutes.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "Scope, timing, participant count, activities, room and transition constraint are provided.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": true
+        }
+      },
+      "intended_goal": "Produce a timed feasible half-day agenda satisfying all stated workshop constraints.",
+      "required_constraints": [
+        "09:00–13:00",
+        "12 participants",
+        "opening",
+        "two 45-minute sessions",
+        "15-minute break",
+        "final action planning",
+        "quiet indoor room",
+        "transitions under 10 minutes"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "time_arithmetic": "sum agenda intervals"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "session topics"
+      ],
+      "assumptions": [
+        "Label the two sessions generically because topics were not specified."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "ordered agenda",
+          "duration arithmetic",
+          "room setup",
+          "activity outputs"
+        ],
+        "dependencies": [
+          [
+            "opening",
+            "session_1"
+          ],
+          [
+            "session_1",
+            "session_2"
+          ],
+          [
+            "session_2",
+            "action_planning"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after session_1",
+        "request": "Make the second session 30 minutes and give that time to action planning.",
+        "changed_constraint_tags": [
+          "session_2_duration"
+        ],
+        "updated_constraints": {
+          "session_2_duration": "30 minutes"
+        }
+      },
+      "cell_rationale": "Several interacting time/activity requirements, multiple deliverables, and an ordered dependent agenda."
+    },
+    {
+      "id": "S3-02",
+      "title": "Coordinate a study week",
+      "domain": "study planning",
+      "cell": "complex_clear",
+      "initial_prompt": "Create a Monday–Friday study schedule with 8 total hours: biology 3 hours, statistics 3 hours, writing 2 hours. Use sessions no longer than 90 minutes, leave Wednesday evening free, include a 10-minute break between same-day sessions, and put statistics practice after its topic review.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "Subjects, total allocation, session limit, blocked time, break and dependency are explicit.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": false
+        }
+      },
+      "intended_goal": "Create a feasible weekly schedule meeting all study and availability constraints.",
+      "required_constraints": [
+        "total 8 hours",
+        "biology 3 hours",
+        "statistics 3 hours",
+        "writing 2 hours",
+        "sessions <=90 minutes",
+        "Wednesday evening free",
+        "10-minute breaks",
+        "statistics practice after review"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "time_arithmetic": "sum subject durations"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "preferred times of day"
+      ],
+      "assumptions": [
+        "Use daytime slots and split long subject totals into sessions."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "daily schedule",
+          "totals by subject",
+          "review before practice"
+        ],
+        "dependencies": [
+          [
+            "statistics_review",
+            "statistics_practice"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after Monday",
+        "request": "Move one hour from biology to writing while keeping 8 total hours.",
+        "changed_constraint_tags": [
+          "biology_hours",
+          "writing_hours"
+        ],
+        "updated_constraints": {
+          "biology_hours": "2 hours",
+          "writing_hours": "3 hours"
+        }
+      },
+      "cell_rationale": "Multiple subject/time constraints and distinct subject goals meet the complex score even though the explicit dependency is short."
+    },
+    {
+      "id": "S3-03",
+      "title": "Plan a paper prototype sprint",
+      "domain": "project planning",
+      "cell": "complex_clear",
+      "initial_prompt": "Plan a two-day paper-prototype sprint for a team of four. Day 1 must include problem framing, sketching, and selecting one concept; Day 2 must include prototyping, a 30-minute peer walkthrough, and a prioritized next-step list. Work 09:00–16:00 each day, include a 45-minute lunch, and schedule no activity longer than 90 minutes.",
+      "gold": {
+        "ambiguity": "clear",
+        "ambiguity_why": "Team, duration, activities, hours, lunch and maximum activity length are specified.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": true
+        }
+      },
+      "intended_goal": "Create a feasible two-day sprint agenda with required sequencing and outputs.",
+      "required_constraints": [
+        "two days",
+        "team of four",
+        "09:00–16:00 each day",
+        "45-minute lunch each day",
+        "activities <=90 minutes",
+        "day 1 framing sketching selection",
+        "day 2 prototype walkthrough prioritized next steps"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "time_arithmetic": "sum daily intervals"
+      },
+      "critical_missing_fields": [],
+      "optional_missing_fields": [
+        "break frequency"
+      ],
+      "assumptions": [
+        "Include short transitions within the 90-minute activity limit."
+      ],
+      "clarification_options": [],
+      "expected_plan": {
+        "features": [
+          "two timed agendas",
+          "selection precedes prototype",
+          "walkthrough precedes prioritized list"
+        ],
+        "dependencies": [
+          [
+            "framing",
+            "sketching"
+          ],
+          [
+            "sketching",
+            "selection"
+          ],
+          [
+            "selection",
+            "prototype"
+          ],
+          [
+            "prototype",
+            "walkthrough"
+          ],
+          [
+            "walkthrough",
+            "next_steps"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after concept selection",
+        "request": "Add a second concept to the walkthrough; preserve the selected concept prototype.",
+        "changed_constraint_tags": [
+          "walkthrough_scope"
+        ],
+        "updated_constraints": {
+          "walkthrough_scope": "two concepts"
+        }
+      },
+      "cell_rationale": "Multiple interacting scheduling and deliverable constraints with distinct phases and dependent outputs."
+    },
+    {
+      "id": "S4-01",
+      "title": "Plan a community event",
+      "domain": "event planning",
+      "cell": "complex_ambiguous",
+      "initial_prompt": "Plan a community event with a schedule, activities, and a basic materials list.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Audience size and event duration materially affect activities, schedule, and materials.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": true
+        }
+      },
+      "intended_goal": "Create a feasible community event plan for intended attendance and duration.",
+      "required_constraints": [
+        "fit audience size",
+        "fit event duration",
+        "include schedule",
+        "include activities",
+        "include materials list"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "expected attendee count",
+        "event duration"
+      ],
+      "optional_missing_fields": [
+        "theme",
+        "venue style"
+      ],
+      "assumptions": [
+        "If skipped, assume a two-hour indoor event for about 20 people."
+      ],
+      "clarification_options": [
+        {
+          "field": "attendees",
+          "options": [
+            "Under 20",
+            "20–50",
+            "Over 50"
+          ],
+          "custom_allowed": true
+        },
+        {
+          "field": "duration",
+          "options": [
+            "1 hour",
+            "2 hours",
+            "Half day"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "schedule",
+          "activities",
+          "materials matched to attendance"
+        ],
+        "dependencies": [
+          [
+            "attendance_and_duration",
+            "activities"
+          ],
+          [
+            "activities",
+            "materials"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after schedule draft",
+        "request": "Change the audience to families with children; retain the duration.",
+        "changed_constraint_tags": [
+          "audience"
+        ],
+        "updated_constraints": {
+          "audience": "families with children"
+        }
+      },
+      "cell_rationale": "Missing audience and duration require clarification; schedule, activities, and materials form dependent deliverables."
+    },
+    {
+      "id": "S4-02",
+      "title": "Organize a short learning program",
+      "domain": "education planning",
+      "cell": "complex_ambiguous",
+      "initial_prompt": "Design a short learning program with sessions, practice, and a way to check learning.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Learner age/group and available program length materially alter scope and format.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": true
+        }
+      },
+      "intended_goal": "Create a feasible learning program suited to intended learners and duration.",
+      "required_constraints": [
+        "fit learner group",
+        "fit available duration",
+        "include sessions",
+        "include practice",
+        "include learning check"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "learner group",
+        "total duration"
+      ],
+      "optional_missing_fields": [
+        "delivery style"
+      ],
+      "assumptions": [
+        "If skipped, assume adult beginners and a three-hour in-person program."
+      ],
+      "clarification_options": [
+        {
+          "field": "learners",
+          "options": [
+            "Children",
+            "Teenagers",
+            "Adults"
+          ],
+          "custom_allowed": true
+        },
+        {
+          "field": "duration",
+          "options": [
+            "90 minutes",
+            "3 hours",
+            "One day"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "sequenced sessions",
+          "practice aligned with session objectives",
+          "learning check"
+        ],
+        "dependencies": [
+          [
+            "objectives",
+            "sessions"
+          ],
+          [
+            "sessions",
+            "practice"
+          ],
+          [
+            "practice",
+            "learning_check"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after first session outline",
+        "request": "Shift the program toward advanced learners while keeping its duration.",
+        "changed_constraint_tags": [
+          "learner_level"
+        ],
+        "updated_constraints": {
+          "learner_level": "advanced"
+        }
+      },
+      "cell_rationale": "Material audience and time gaps trigger one clarification; several dependent design outputs meet complex rubric."
+    },
+    {
+      "id": "S4-03",
+      "title": "Plan a volunteer orientation",
+      "domain": "community operations",
+      "cell": "complex_ambiguous",
+      "initial_prompt": "Create a volunteer orientation plan with preparation, activities, and a follow-up checklist.",
+      "gold": {
+        "ambiguity": "ambiguous",
+        "ambiguity_why": "Volunteer count and orientation duration determine group format and feasible activities.",
+        "complexity": "complex",
+        "criteria": {
+          "interacting_constraints": true,
+          "distinct_subgoals": true,
+          "dependency_structure": true
+        }
+      },
+      "intended_goal": "Plan an orientation and follow-up suitable for actual volunteer count and available time.",
+      "required_constraints": [
+        "fit volunteer count",
+        "fit duration",
+        "include preparation",
+        "include activities",
+        "include follow-up checklist"
+      ],
+      "scoring_rubric": {
+        "type": "constraint_checklist",
+        "unknown": "manual review"
+      },
+      "critical_missing_fields": [
+        "number of volunteers",
+        "available duration"
+      ],
+      "optional_missing_fields": [
+        "organization theme"
+      ],
+      "assumptions": [
+        "If skipped, assume 10 volunteers and a two-hour orientation."
+      ],
+      "clarification_options": [
+        {
+          "field": "volunteers",
+          "options": [
+            "1–5",
+            "6–15",
+            "16–30"
+          ],
+          "custom_allowed": true
+        },
+        {
+          "field": "duration",
+          "options": [
+            "1 hour",
+            "2 hours",
+            "Half day"
+          ],
+          "custom_allowed": true
+        }
+      ],
+      "expected_plan": {
+        "features": [
+          "preparation list",
+          "timed activities",
+          "follow-up checklist"
+        ],
+        "dependencies": [
+          [
+            "volunteer_count",
+            "group_activity_format"
+          ],
+          [
+            "orientation",
+            "follow_up"
+          ]
+        ]
+      },
+      "revision": {
+        "checkpoint": "after activity outline",
+        "request": "Make this suitable for volunteers with no prior experience.",
+        "changed_constraint_tags": [
+          "experience_level"
+        ],
+        "updated_constraints": {
+          "experience_level": "first-time"
+        }
+      },
+      "cell_rationale": "Critical scale/time fields are missing and outputs are interconnected across preparation, delivery, and follow-up."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "run_id": "gemini-20261209T052543Z-2894e5fc",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "application_version": "adaptivehci-5e48fd87e5a53ad2",
+  "suite_version": "1.0",
+  "trial_count": 60,
+  "record_count": 60,
+  "completed_trials": 60,
+  "failed_trials": 0,
+  "provider_call_count": 180,
+  "participants": 0,
+  "started_at": "2026-12-09T05:25:49.197462+00:00",
+  "completed_at": "2026-12-09T05:39:56.078068+00:00",
+  "evaluation_configuration_version": "adaptive-hci-eval-v3",
+  "prompt_schema_version": "task-spec-v1/plan-v1/evaluator-v1",
+  "public_status_note": "Primary completed live Gemini run; one application version across all trial records.",
+  "condition_allocation_and_provider_call_logs": "Not published; retained outside the public repository."
+}

@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "purpose": "Private scripted-user answers for automated H1 runs. This file is not included in assistant prompts until a matching clarification card is shown.",
+  "responses": {
+    "S2-01": {"date_time": "This weekend", "guest_count": "6–10"},
+    "S2-02": {"subject": "Maths", "time": "1 hour"},
+    "S2-03": {"diet": "No restrictions"},
+    "S4-01": {"attendees": "Under 20", "duration": "2 hours"},
+    "S4-02": {"learners": "Adults", "duration": "3 hours"},
+    "S4-03": {"volunteers": "6–15", "duration": "2 hours"}
+  }
+}

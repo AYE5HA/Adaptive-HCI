@@ -1,0 +1,14 @@
+{
+  "run_id": "mock-20261208T115924Z-dfd7126c",
+  "provider": "mock",
+  "suite_version": "1.0",
+  "record_count": 60,
+  "hypothesis_record_counts": {
+    "H1": 12,
+    "H2": 36,
+    "H3": 12
+  },
+  "participants": 0,
+  "status": "synthetic_fixture_run",
+  "interpretation": "Deterministic fixture output only; no participant findings or model-based task-quality score."
+}

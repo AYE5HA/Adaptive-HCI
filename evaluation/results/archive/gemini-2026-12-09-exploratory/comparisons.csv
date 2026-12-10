@@ -1,0 +1,8 @@
+hypothesis,condition,planned,completed,failed,goal_alignment_mean,goal_alignment_sd,goal_alignment_n,elapsed_seconds_mean,elapsed_seconds_sd,elapsed_n,provider_total_tokens_mean,provider_total_tokens_n,information_characters_mean,preservation_ratio_mean,metric_interpretation
+H1,WITHOUT_CLARIFICATION,6,6,0,0.5055555555555555,0.3309358223561156,6,8.970246949989814,7.779728845371883,6,1246.3333333333333,3,,,same-model automated rubric and objective system measurements; no participants
+H1,WITH_CLARIFICATION,6,6,0,0.6,0.4898979485566356,6,6.280006666662909,6.594549494188205,6,928.3333333333334,3,,,same-model automated rubric and objective system measurements; no participants
+H2,ADAPTIVE,12,12,0,0.1527777777777778,0.2630275682956098,12,0.0008170749958177718,0.00028033317995330666,12,1317.2,10,352.5,,same-model automated rubric and objective system measurements; no participants
+H2,STATIC_COMPACT,12,12,0,0.15833333333333333,0.2937479851639476,12,0.001198658334033098,0.0008276251438845534,12,1516.3333333333333,9,281.4166666666667,,same-model automated rubric and objective system measurements; no participants
+H2,STATIC_STRUCTURED,12,12,0,0.06041666666666667,0.17368281347608835,12,0.00565176666956783,0.01624760517496274,12,1522.5,10,352.5,,same-model automated rubric and objective system measurements; no participants
+H3,FULL_REGENERATION,6,6,0,0.5988095238095238,0.3609629034777325,6,27.040341533337294,8.05826149764186,6,3938,3,,0.0,same-model automated rubric and objective system measurements; no participants
+H3,SELECTIVE_CONTINUATION,6,6,0,0.55,0.37682887362833545,6,16.49943380000089,5.047076322069626,6,2158,3,,0.03333333333333333,same-model automated rubric and objective system measurements; no participants

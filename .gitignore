@@ -1,12 +1,21 @@
+# Secrets and local environment
 .env
 .env.*
 !.env.example
+
+# Python and test artifacts
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .venv/
 venv/
+
+# Local databases and generated evaluation output
 *.sqlite
 *.sqlite3
+*.sqlite3-*
 *.db
+evaluation/outputs/
+evaluation/private/
 .DS_Store

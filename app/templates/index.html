@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A simple assistant for planning and completing tasks">
+  <title>Task Assistant</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body data-page="assistant">
+  <header class="topbar">
+    <a class="brand" href="/">Task Assistant</a>
+    <span class="mode-badge {% if mode == 'DEMO / SIMULATED' %}is-demo{% endif %}">{{ mode }}</span>
+  </header>
+  <main class="assistant-main">
+    <section class="intro">
+      <p class="eyebrow">A CLEARER WAY TO GET THINGS DONE</p>
+      <h1>What would you like to get done?</h1>
+      <p class="intro-copy">Describe your task in your own words. I’ll work out the next steps and adjust the detail to fit.</p>
+      {% if is_mock %}
+      <p class="demo-note">Demo mode uses simulated examples; it does not interpret arbitrary requests with an AI model.</p>
+      {% else %}
+      <p class="notice">AI generated plans can be incorrect. You can revise your request at any step boundary.</p>
+      {% endif %}
+    </section>
+
+    <form id="task-form" class="task-entry">
+      <label class="sr-only" for="task">Describe your task</label>
+      <textarea id="task" rows="5" maxlength="4000" placeholder="For example: Help me plan a relaxed team workshop for next week…" required></textarea>
+      <div class="entry-footer">
+        <span class="entry-hint">A sentence or two is enough to get started.</span>
+        <button id="start" class="primary" type="submit">Start task</button>
+      </div>
+    </form>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="workspace" class="workspace" aria-live="polite" hidden>
+      <div class="workspace-heading">
+        <div><p class="eyebrow">YOUR TASK</p><h2 id="workspace-title">Task progress</h2></div>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+      </div>
+      <div id="task-summary" class="task-summary"></div>
+      <div id="clarification" class="clarification" hidden></div>
+      <div id="execution" hidden>
+        <div class="toolbar">
+          <div><h3>Next steps</h3><p id="assumptions" class="muted"></p></div>
+          <div class="view-buttons" role="group" aria-label="Task detail"><button data-view="compact">Less detail</button><button data-view="structured">More detail</button></div>
+        </div>
+        <p id="pause-note" class="muted" hidden>A pause takes effect after the current step finishes, if one is already running.</p>
+        <ol id="steps" class="steps"></ol>
+        <button id="next-step" class="primary">Continue</button>
+        <div id="revision-box" class="revision-box" hidden>
+          <h3>What would you like to change?</h3>
+          <p class="muted">You can revise your request between steps.</p>
+          <label for="revision-text">Your change</label>
+          <textarea id="revision-text" rows="3" maxlength="1500" placeholder="Describe what should change…"></textarea>
+          <button id="apply-revision" class="secondary">Apply change</button>
+        </div>
+        <section id="revision-summary" class="revision-summary" hidden></section>
+        <button id="pause" class="secondary">Pause and revise</button>
+      </div>
+    </section>
+  </main>
+  <footer>Simple plans, visible assumptions, and control over what happens next.</footer>
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>

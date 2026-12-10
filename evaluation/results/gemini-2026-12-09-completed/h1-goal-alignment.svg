@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="184" viewBox="0 0 900 184" role="img" aria-label="H1 · Model-scored goal alignment (descriptive only)">
+<style>text{font:15px system-ui,sans-serif;fill:#172c32}.title{font-size:21px;font-weight:700}.bar{fill:#176b65}.axis{stroke:#94a3a3;stroke-width:1}</style>
+<text x="24" y="34" class="title">H1 · Model-scored goal alignment (descriptive only)</text>
+<line x1="330" y1="55" x2="780" y2="55" class="axis"/>
+<text x="24" y="100">Without clarification</text>
+<rect class="bar" x="330" y="82" width="217.3" height="24" rx="4"/>
+<text x="798" y="100">0.483 mean · n=6</text>
+<text x="24" y="152">With clarification</text>
+<rect class="bar" x="330" y="134" width="345.2" height="24" rx="4"/>
+<text x="798" y="152">0.767 mean · n=6</text>
+</svg>
