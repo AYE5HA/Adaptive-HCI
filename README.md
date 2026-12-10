@@ -22,6 +22,7 @@ The design draws on related work in interactive reasoning, steerable chatbot con
 - **[Steerable Chatbots](https://arxiv.org/abs/2505.04260)** explores personalization controls that vary in user agency and adaptivity. It informed the broader question of how control can be distributed between the user and the system.
 - **[AsyncVoice Agent](https://arxiv.org/abs/2510.16156)** explores real-time explanation and interruption during ongoing agent work. It highlighted the importance of user intervention while a task is still in progress.
 - **[DuetUI](https://arxiv.org/abs/2509.13444)** investigates human–agent co-generation through a bidirectional interaction loop. It informed the idea of treating the interface as part of an ongoing collaboration, rather than only as a display of generated output.
+- **[DesignerlyLoop](https://arxiv.org/abs/2511.15331)** explores how designers inspect, reorganise, and selectively regenerate reasoning structures while developing design intent. It is especially relevant to the project's thinking about structured control, selective regeneration, and the effort a multi-canvas interface may place on users.
 
 These works address related aspects of human–AI interaction; they do not establish the novelty of this project. The paper-by-paper discussion and design implications are in [Literature and design rationale](docs/literature-and-design-rationale.md).
 
