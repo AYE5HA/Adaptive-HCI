@@ -16,13 +16,13 @@ See [Research design](docs/research-design.md) for the design decisions and hypo
 
 ## Research context
 
-The design draws on related work in interactive reasoning, steerable chatbot controls, asynchronous agent interaction, and human–agent co-generation:
+The design draws on related work in interactive reasoning, steerable chatbot controls, asynchronous agent interaction, human–agent co-generation, and curated reasoning for design-intent formation:
 
 - **[Interactive Reasoning](https://arxiv.org/abs/2506.23678)** explores how users can inspect and modify structured representations of model reasoning. It motivated the question of how users might inspect and correct intermediate task information.
 - **[Steerable Chatbots](https://arxiv.org/abs/2505.04260)** explores personalization controls that vary in user agency and adaptivity. It informed the broader question of how control can be distributed between the user and the system.
-- **[AsyncVoice Agent](https://arxiv.org/abs/2510.16156)** explores real-time explanation and interruption during ongoing agent work. It highlighted the importance of user intervention while a task is still in progress.
+- **[AsyncVoice Agent](https://arxiv.org/abs/2510.16156)** separates an ongoing reasoning backend from a conversational voice interface. It supports interruption of the spoken explanation; propagation of user feedback to upstream reasoning servers is described as future work. This distinction helped separate interrupting an explanation from revising the task itself.
 - **[DuetUI](https://arxiv.org/abs/2509.13444)** investigates human–agent co-generation through a bidirectional interaction loop. It informed the idea of treating the interface as part of an ongoing collaboration, rather than only as a display of generated output.
-- **[DesignerlyLoop](https://arxiv.org/abs/2511.15331)** explores how designers inspect, reorganise, and selectively regenerate reasoning structures while developing design intent. It is especially relevant to the project's thinking about structured control, selective regeneration, and the effort a multi-canvas interface may place on users.
+- **[DesignerlyLoop](https://arxiv.org/abs/2511.15331)** explores curated reasoning through two connected canvases for design intent and model reasoning, including inspection, reorganisation, and selective regeneration. It is a close point of comparison for the project's thinking about structured control and selective revision.
 
 These works address related aspects of human–AI interaction; they do not establish the novelty of this project. The paper-by-paper discussion and design implications are in [Literature and design rationale](docs/literature-and-design-rationale.md).
 
@@ -40,7 +40,7 @@ The proposed framework combines several mechanisms in one task workspace:
 
 The intended interaction sits between fully autonomous execution and continuous manual steering. The system can progress without requiring approval at every step, while the user retains opportunities to inspect and intervene.
 
-The interface presents **task plans, steps, and progress summaries**. It does not claim to expose a model's private chain-of-thought.
+The interface is intended to present **task plans, steps, and progress summaries**. It does not claim to expose a model's private chain-of-thought.
 
 ### Ambiguity and complexity
 
@@ -57,19 +57,49 @@ Each mechanism also introduces a trade-off. Clarification can prevent incorrect 
 
 The current research direction focuses on **task complexity**. It does not establish a separate model of user complexity.
 
+### Proposed interaction flow
+
+The diagram below describes the intended design logic. It is a **proposed interaction flow**, not a verified system architecture or a claim that every path worked in the initial evaluation.
+
+```mermaid
+flowchart TD
+    A[User request] --> B[Assess ambiguity and task complexity]
+    B --> C{Material ambiguity?}
+    C -- Yes --> D[Offer focused clarification]
+    C -- No --> E[Continue with visible assumptions]
+    D --> F[Set task intent]
+    E --> F
+    F --> G{Task complexity?}
+    G -- Simple --> H[Compact task presentation]
+    G -- Complex --> I[Structured plan and controls]
+    H --> J[Execute and show progress]
+    I --> J
+    J --> K{User changes intent?}
+    K -- No --> L[Complete task]
+    K -- Yes --> M[Pause at a safe step boundary]
+    M --> N[Map affected steps and dependencies]
+    N --> O{Mapping reliable?}
+    O -- Yes --> P[Selective continuation]
+    O -- No --> Q[Full-regeneration fallback]
+    P --> L
+    Q --> L
+```
+
 ### Selective continuation
 
-The proposed revision mechanism represents a task as steps with explicit dependencies. When the user changes an instruction, the system identifies affected steps and their downstream dependants, then preserves unaffected completed work where the mapping is reliable.
+The proposed revision mechanism represents a task as steps with explicit dependencies. When the user changes an instruction, the mechanism is **intended** to identify affected steps and their downstream dependants, then preserve unaffected completed work where the mapping is reliable.
 
 For example, if the budget in a travel plan changes, a budget-dependent flight selection may need revision while an independently specified travel date may remain unchanged. Whether a step can actually be preserved depends on the task and its dependencies.
 
-This is an intended mechanism, not a result established by the initial evaluation. The reported run did not successfully complete any assigned selective-continuation case. In all six assigned cases, the selective arm used a fallback that re-executed steps from the prior snapshot. This differed from the full-regeneration baseline, which generated a new plan and executed it; the two procedures are not equivalent.
+The prototype includes revision and dependency-handling code paths, but the initial live evaluation did not demonstrate successful selective continuation: **0 of 6** assigned cases completed selectively. All six selective-condition cases used a fallback that re-executed steps from the prior snapshot. This differed from the full-regeneration baseline, which generated a new plan and executed it. The two procedures are not equivalent.
 
 ## Novelty boundary
 
-The individual ideas in Adaptive-HCI are informed by existing research on interactive reasoning, personalization controls, explanations during ongoing agent work, human–agent collaboration, and curated reasoning for design-intent formation. DesignerlyLoop is a particularly close point of comparison: it already explores inspecting, reorganising, and selectively regenerating reasoning structures. Hippo and DuetUI also overlap with aspects of inspectability and user steering.
+The individual ideas in Adaptive-HCI are informed by existing research on interactive reasoning, personalization controls, explanations during ongoing agent work, human–agent collaboration, and curated reasoning for design-intent formation. DesignerlyLoop is a particularly close point of comparison: it already explores inspection, reorganisation, and selective regeneration of reasoning structures. Hippo and DuetUI also overlap with aspects of inspectability and user steering.
 
 The intended contribution is therefore not the invention of these individual mechanisms or the claim that combining them is automatically novel. It is the particular design synthesis explored here: using ambiguity and task complexity as separate signals for choosing the initial level of support, while considering how users can revise a multi-step task without unnecessarily discarding unaffected work.
+
+A further design consideration came from DesignerlyLoop's two-canvas approach. Separate spaces can make the distinction between user intent and model-generated structure explicit, but I was concerned that maintaining and navigating two canvases could add interaction effort. I therefore explored these controls within a single task workspace. This is a design concern and rationale, not a measured usability finding.
 
 The current project does **not** establish that this synthesis is novel or that it improves human interaction outcomes. A stronger novelty claim would require a fuller comparison with related work. Claims about effectiveness would require an appropriate evaluation.
 
@@ -81,15 +111,13 @@ The project is organised around three hypothesis areas:
 - **H2 — Complexity adaptation:** Whether adapting visible task structure reduces unnecessary interaction and information while maintaining task quality.
 - **H3 — Mid-task revision:** Whether selective continuation reduces unnecessary regeneration while maintaining task quality after an intent change.
 
-An initial automated evaluation was reported as completing **60 trial cells** using live Gemini calls.
+An initial automated evaluation was reported as completing **60 trial records** using live Gemini calls.
 
 | Mechanism | Initial observation |
 |---|---|
 | **H1 — Clarification** | The clarification card appeared in **4 of 6** intended cases. |
 | **H2 — Routing** | Runtime complexity differed from authored labels in **3 of 12** scenarios; ambiguity was missed in **2 of 12**. |
 | **H3 — Selective continuation** | **0 of 6** assigned cases completed selectively. All used a fallback that re-executed steps from the prior snapshot; the baseline generated a new plan. |
-
-The selective-continuation arm used a fallback that re-executed steps from the prior snapshot. The full-regeneration baseline instead generated a new plan and executed it. These procedures were not equivalent, so the original run cannot support a valid selective-versus-full-regeneration comparison.
 
 The repository's evaluation tests encode 60 planned trial records: 12 for H1, 36 for H2, and 12 for H3. The scenario suite contains 12 scenarios, with three scenarios in each ambiguity/complexity cell. The H2 tests include adaptive, static-compact, and static-structured presentation conditions. The exact live-run allocation and per-condition completion should still be checked against the original evaluation runner and raw records. Authored scenario labels are reference expectations, not independently established ground truth.
 
