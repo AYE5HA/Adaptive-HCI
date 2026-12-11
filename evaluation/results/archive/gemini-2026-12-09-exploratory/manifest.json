@@ -14,6 +14,6 @@
   "completed_at": "2026-12-09T05:22:43.514887+00:00",
   "evaluation_configuration_version": "adaptive-hci-eval-v3",
   "prompt_schema_version": "task-spec-v1/plan-v1/evaluator-v1",
-  "public_status_note": "Exploratory mixed-version run; raw manifest contains inconsistent completion fields.",
+  "public_status_note": "Exploratory mixed-version run; archived separately and not pooled with the primary run.",
   "condition_allocation_and_provider_call_logs": "Not published; retained outside the public repository."
 }

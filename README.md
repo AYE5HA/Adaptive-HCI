@@ -1,58 +1,51 @@
 # Adaptive-HCI
 
-**Adaptive mixed-initiative control for AI task steering**
+**A research prototype for adaptive mixed-initiative interaction in multi-step AI tasks.**
 
-Adaptive-HCI investigates how an AI interface can adjust its guidance and the user's opportunities for control as task requirements and intent change. The project brings together goal clarification, complexity-aware task presentation, and mid-task revision in a multi-step task workspace.
+How should an AI agent decide when to ask, how much task structure to show, and when to return control to a user? Adaptive-HCI explores these decisions through a task workspace that responds to ambiguity and complexity while preserving opportunities for user-directed revision.
 
-The work is motivated by a practical interaction problem: a system should be able to make progress without requiring approval at every step, but users should be able to correct consequential assumptions, inspect task progress, and revise intent. The design treats ambiguity and complexity as separate task properties.
+The design treats **ambiguity** and **complexity** as separate task properties. A task can be simple but ambiguous, or complex but clear.
+
+![Adaptive-HCI task workspace showing task progress, assumptions, and pause-and-revise controls](docs/images/task-assistant.png)
 
 ## Research question
 
 How does an adaptive mixed-initiative interface—using goal clarification, complexity-aware task presentation, and mid-task revision—affect goal alignment, steering effort, and information presentation compared with more static or fully autonomous workflows?
 
-The proposed framework is informed by [Interactive Reasoning](https://arxiv.org/abs/2506.23678), [Steerable Chatbots](https://arxiv.org/abs/2505.04260), [AsyncVoice Agent](https://arxiv.org/abs/2510.16156), [DuetUI](https://arxiv.org/abs/2509.13444), and [DesignerlyLoop](https://arxiv.org/abs/2511.15331). Their specific influence and the limits of the novelty claim are discussed in [Literature and design rationale](docs/literature-and-design-rationale.md).
+The design is informed by [Interactive Reasoning](https://arxiv.org/abs/2506.23678), [Steerable Chatbots](https://arxiv.org/abs/2505.04260), [AsyncVoice Agent](https://doi.org/10.1109/ASRU65441.2025.11434747), [DuetUI](https://arxiv.org/abs/2509.13444), and [DesignerlyLoop](https://doi.org/10.1145/3800645.3812885). Their relevance and the boundaries of the project's contribution are discussed in [Literature and design rationale](docs/literature-and-design-rationale.md).
 
-## What the prototype explores
+## Prototype
 
-| Mechanism | Intended role |
+| Mechanism | Design intent |
 |---|---|
-| Goal clarification | Ask about materially missing information rather than silently selecting consequential defaults. |
-| Complexity-aware presentation | Use a compact view for straightforward tasks and a structured view for tasks with interacting constraints or dependencies. |
-| Mid-task revision | Pause at a step boundary and map a changed instruction to affected steps. |
-| Selective continuation | Preserve unaffected work when the mapping is reliable. |
-| Conservative fallback | Use full-regeneration fallback when the mapping is uncertain. |
+| Goal clarification | Ask about missing information when different plausible interpretations would materially change the task. |
+| Complexity-aware presentation | Use a compact view for straightforward tasks and a structured view when constraints or dependencies warrant it. |
+| Mid-task revision | Let users revise intent at a step boundary and map the change to affected work. |
+| Selective continuation and fallback | Preserve unaffected work when the mapping is reliable; use full regeneration when it is not. |
 
-The interface presents task plans, steps, assumptions, and progress summaries. It does not expose private model chain-of-thought. The proposed interaction flow and design trade-offs are documented in [Research design](docs/research-design.md).
+The workspace surfaces task plans, assumptions, steps, and progress summaries. It presents action and result summaries rather than private model chain-of-thought.
 
-## Initial evaluation
+## Initial system evaluation
 
-The primary live Gemini run completed 60 automated trial records, but its historical results are not reproducible from this later reconstructed source package. The report recorded clarification in 4/6 intended cases and selective continuation in 0/6; the H3 fallback differed from the full-regeneration baseline.
+An initial live Gemini evaluation completed **60 automated trial records** across 12 authored synthetic scenarios. It involved no human participants.
 
-The H2 goal-alignment averages came from one shared plan rendered in three views, so they are not a valid measure of view effectiveness. H2 is reframed here as view-selection accuracy against reference labels, alongside information-quantity proxies. The repository's mock H2 runner is explicitly a gold-label fixture, not a classifier evaluation.
+The diagnostic findings shaped the subsequent design and implementation work:
 
-These remain diagnostic system findings, not participant findings. The historical score generator used the same configured Gemini model for generation and judging. See [Evaluation and results](docs/evaluation.md) and [Reproducibility](docs/reproducibility.md).
+- The clarification card appeared in **4 of 6** intended cases.
+- Selective continuation succeeded in **0 of 6** assigned cases; the historical path fell back to re-executing work from the prior snapshot.
+- The original H2 goal-alignment comparison was not a valid measure of view effectiveness because all three interface conditions rendered the same plan.
 
-## Repository layout
+The source and evaluation logic were subsequently revised. The historical run used application version `adaptivehci-5e48fd87e5a53ad2` and task-suite version 1.0; the current suite is version 1.1. The revised source has not been evaluated in a new live run. Historical rubric scores were produced by the same configured Gemini model used for generation, not by independent human reviewers.
 
-```text
-app/                     FastAPI application, API, models, core workflow, providers, UI
-data/                    Original synthetic task suite and scripted fixture responses
-docs/                    Literature, research design, architecture, dataset card, evaluation
-evaluation/              Metric functions, runner, and curated public result summaries
-tests/                   Application and evaluation tests
-```
+See [Evaluation and results](docs/evaluation.md) and [Reproducibility](docs/reproducibility.md) for the source boundary, metrics, and interpretation.
 
-Evaluation outputs generated locally are written to `evaluation/outputs/` and ignored by Git. Condition keys, allocation files, condition-labelled raw trial records, provider-call logs, and the local SQLite database are intentionally not published. The public completed-run folder includes a condition-blinded manual-review packet with blank scoring fields.
+## Implementation
 
-## Interface preview
+Python 3.11 · FastAPI · Pydantic · SQLite · optional Gemini API integration.
 
-![Task assistant prototype UI, captured 8 December 2026](docs/images/task-assistant.jpg)
-
-This is an illustrative capture of the prototype interface, not a screenshot of the December 9 evaluated build.
+The default provider is deterministic mock mode. Gemini runs only when explicitly configured on the server.
 
 ## Run locally
-
-Python 3.11 or later is recommended.
 
 ```bash
 python -m venv .venv
@@ -62,24 +55,16 @@ cp .env.example .env
 python -m uvicorn app.main:app --reload
 ```
 
-The default provider is `mock`, which is deterministic and explicitly simulated. To use Gemini, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env`. Keep `.env` private; do not commit API keys.
+Open the task assistant at `http://127.0.0.1:8000/` and the controlled research console at `http://127.0.0.1:8000/research`. For Gemini, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in the private `.env` file. Do not commit API keys.
 
-The task assistant is available at `http://127.0.0.1:8000/`; the controlled research console is at `http://127.0.0.1:8000/research`.
-
-Run the test suite with:
+Run tests with:
 
 ```bash
 python -m pytest -q
 ```
 
-Run the deterministic fixture evaluation with:
+## Documentation
 
-```bash
-python -m evaluation.run_evaluation --mock
-```
+[Research design](docs/research-design.md) · [Architecture](docs/ARCHITECTURE.md) · [Literature and design rationale](docs/literature-and-design-rationale.md) · [Dataset card](docs/DATASET_CARD.md) · [Evaluation](docs/evaluation.md) · [Reproducibility](docs/reproducibility.md)
 
-## Reproducibility note
-
-The source package was assembled from the project files supplied for this repository. A few missing support modules (typed domain models, evaluation metrics/runner, package initializers, stylesheet, and environment example) were reconstructed to make the submitted modules coherent and testable. The December 9 source build cannot be reconstructed byte-for-byte from the supplied material. The historical identifier `adaptivehci-5e48fd87e5a53ad2` is retained from its manifest; the hash algorithm that produced it was not recorded. Future runs write an explicit `APP_VERSION` supplied as a Git commit SHA. See [Reproducibility](docs/reproducibility.md). The task suite has since advanced to version 1.1; the old evaluation used version 1.0 and is kept separate.
-
-
+Historical results come from an earlier application build; see [Reproducibility](docs/reproducibility.md).

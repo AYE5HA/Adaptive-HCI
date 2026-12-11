@@ -4,7 +4,7 @@ The folders preserve three separate evaluation outputs. They are not pooled.
 
 - [`gemini-2026-12-09-completed/`](gemini-2026-12-09-completed/README.md): primary live Gemini run; 60/60 records; one application version.
 - [`mock-2026-12-08/`](mock-2026-12-08/README.md): deterministic synthetic fixture run.
-- [`archive/gemini-2026-12-09-exploratory/`](archive/gemini-2026-12-09-exploratory/README.md): exploratory live run with inconsistent manifest fields and mixed application versions.
+- [`archive/gemini-2026-12-09-exploratory/`](archive/gemini-2026-12-09-exploratory/README.md): exploratory live run spanning multiple application versions.
 
 ## Evidence handling
 

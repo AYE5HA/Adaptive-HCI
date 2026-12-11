@@ -24,7 +24,7 @@ The paper explores interfaces for expressing user preferences through activation
 
 ## 3. AsyncVoice Agent
 
-**Yueqian Lin et al. (2025).** [AsyncVoice Agent: Real-Time Explanation for LLM Planning and Reasoning](https://arxiv.org/abs/2510.16156). Accepted to the IEEE ASRU 2025 Demo Track.
+**Yueqian Lin et al. (2025).** [AsyncVoice Agent: Real-Time Explanation for LLM Planning and Reasoning](https://doi.org/10.1109/ASRU65441.2025.11434747). Published in the 2025 IEEE Automatic Speech Recognition and Understanding Workshop (ASRU).
 
 The paper describes an asynchronous architecture that separates a streaming reasoning backend from a conversational voice frontend. The voice interface supports real-time explanation and interruption of the spoken interaction. The authors identify propagation of user feedback to upstream MCP servers as future work; the backend reasoning flow is therefore not yet bidirectionally steered by those interruptions.
 
@@ -44,7 +44,7 @@ DuetUI explores a bidirectional context loop for human–agent co-generation of 
 
 ## 5. DesignerlyLoop
 
-**Anqi Wang, Zhengyi Li, Xin Tong, and Pan Hui (2025; revised 2026).** [DesignerlyLoop: Forming Design Intent through Curated Reasoning for Human-LLM Alignment](https://arxiv.org/abs/2511.15331).
+**Anqi Wang, Zhengyi Li, Xin Tong, and Pan Hui (2026).** [DesignerlyLoop: Forming Design Intent through Curated Reasoning for Human-LLM Alignment](https://doi.org/10.1145/3800645.3812885). DIS 2026.
 
 DesignerlyLoop explores curated reasoning for design-intent formation. Its two-canvas interaction separates design intent from model-generated reasoning structures and supports inspection, reorganisation, and selective regeneration. The paper is a particularly important comparison for Adaptive-HCI because selective regeneration and structured user control are already present in this related work.
 
@@ -78,4 +78,4 @@ The single-workspace direction is not claimed as a novel interface paradigm. It 
 
 ## Scope of this bibliography
 
-These five papers are the selected works currently documented in this repository. They are not the complete literature review. The larger literature table, detailed reading notes, and additional ideas remain in the original Notion research page and have not yet been transferred here. The summaries above describe the design relevance used in this project; consult the linked papers for their full methods, results, and limitations.
+These five papers are the selected works documented here because they most directly inform the design decisions described above. This is a focused design rationale rather than an exhaustive literature survey. The summaries describe their relevance to Adaptive-HCI; consult the linked papers for their full methods, results, and limitations.

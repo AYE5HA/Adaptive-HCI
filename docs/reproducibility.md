@@ -1,5 +1,9 @@
 # Reproducibility and build identity
 
+## Repository source provenance
+
+The repository is a coherent research code package assembled from the available project files. Where the supplied source set lacked supporting components, typed domain models, evaluation metrics and runner modules, package initializers, the stylesheet, and the environment example were reconstructed so the application modules could be run and tested together. The current repository is therefore not a byte-for-byte reproduction of the application build used for the December 9 live evaluation. Historical results must be interpreted against the build and task-suite versions recorded in their manifests.
+
 ## Pin the source
 
 Set `APP_VERSION` to the exact Git commit before launching the application or starting a run. The setting is written into evaluation metadata.

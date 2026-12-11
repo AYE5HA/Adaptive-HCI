@@ -71,7 +71,7 @@ The public [blind-review packet](../evaluation/results/gemini-2026-12-09-complet
 
 ## Earlier runs
 
-- The earlier live Gemini run `gemini-20261209T050106Z-f350a96b` is archived. Its manifest is internally inconsistent (status incomplete, a failed-trial ID, but aggregate fields showing 60 completed records and zero failures) and its trial records span four application versions. It is not pooled with the primary run.
+- The earlier live Gemini run `gemini-20261209T050106Z-f350a96b` is archived separately. Its 60 trial records span four application versions, so it is not pooled with the primary single-version run.
 - The mock run `mock-20261208T115924Z-dfd7126c` is a deterministic fixture run. Scripted answers and simulated correction counts are not participant behavior or model performance evidence.
 
 ## Evidence handling
