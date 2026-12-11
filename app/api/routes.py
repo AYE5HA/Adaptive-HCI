@@ -1,6 +1,7 @@
 """Routes for task analysis, clarification, execution, revision, and local research data."""
 
 import asyncio
+import hmac
 import json
 import csv
 from io import StringIO
@@ -11,21 +12,20 @@ from datetime import datetime, timezone
 from uuid import uuid4
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import ROOT, get_settings
 from app.core.policy import ClarificationCondition, InterfaceCondition
-from app.core.revision import apply_revision
 from app.core.workflow import apply_clarification, create_session, make_plan
+from app.services.revision_service import execute_revision
 from app.models.domain import RevisionRequest, StepStatus, TaskPlan
 from app.persistence.store import Store
 from app.services.llm.factory import get_provider
 from app.services.llm.gemini import ProviderError
 
 router = APIRouter(prefix="/api")
-_sessions: dict[str, dict] = {}
 _store: Store | None = None
 _execution_tasks: dict[str, asyncio.Task] = {}
 
@@ -37,16 +37,22 @@ def store() -> Store:
     return _store
 
 
+def _require_export_access(token: str | None) -> None:
+    expected = get_settings().research_export_token
+    if not expected:
+        raise HTTPException(503, "Research exports are disabled until RESEARCH_EXPORT_TOKEN is configured")
+    if not token or not hmac.compare_digest(token, expected):
+        raise HTTPException(403, "A valid research export token is required")
+
+
 def find_session(session_id: str) -> dict:
-    session = _sessions.get(session_id) or store().get_session(session_id)
+    session = store().get_session(session_id)
     if not session:
         raise HTTPException(404, "Session not found")
-    _sessions[session_id] = session
     return session
 
 
 def persist(session: dict, event: str, details: dict) -> None:
-    _sessions[session["id"]] = session
     store().save_session(session["id"], session)
     for record in session.get("model_usage", []):
         if record.get("call_id"):
@@ -222,7 +228,12 @@ async def evaluation_runs() -> dict:
 
 
 @router.get("/evaluation/runs/{run_id}/export")
-async def export_evaluation(run_id: str, format: str = "jsonl"):
+async def export_evaluation(
+    run_id: str,
+    format: str = "jsonl",
+    export_token: str | None = Header(default=None, alias="X-Research-Export-Token"),
+):
+    _require_export_access(export_token)
     suffixes = {"jsonl":".jsonl", "summary":".md", "review":"_review_outputs.csv", "key":"_condition_key.csv",
                 "calls":"_calls.jsonl", "manifest":"_manifest.json", "allocation":"_allocation.csv",
                 "comparisons":"_comparisons.csv", "results":"_results.md", "chart":"_comparisons.svg"}
@@ -303,8 +314,11 @@ async def log_interaction_event(session_id: str, request: InteractionEventReques
 
 
 @router.get("/research/sessions/export")
-async def export_sessions():
+async def export_sessions(
+    export_token: str | None = Header(default=None, alias="X-Research-Export-Token"),
+):
     """Export stored interactive sessions and timestamped events for later participant analysis."""
+    _require_export_access(export_token)
     output = StringIO()
     fields = ["session_id", "event_timestamp", "event_kind", "provider", "model", "interface_condition", "clarification_condition", "scenario_id", "details"]
     writer = csv.DictWriter(output, fieldnames=fields)
@@ -384,7 +398,7 @@ async def change_view(session_id: str, request: ViewRequest) -> dict:
 @router.post("/sessions/{session_id}/steps/next")
 async def execute_next(session_id: str, request: StepRequest) -> dict:
     session = find_session(session_id)
-    plan = ensure_plan(session)
+    plan = await asyncio.to_thread(ensure_plan, session)
     pending = next((step for step in plan.steps if step.status == "pending"), None)
     if pending is None:
         session["status"] = "completed"
@@ -396,7 +410,11 @@ async def execute_next(session_id: str, request: StepRequest) -> dict:
     try:
         provider = get_provider(get_settings())
         set_session_call_context(provider, session_id, InterfaceCondition(session["interface_condition"]), "task_step_execution", session.get("scenario_id"), "execute_step")
-        output, usage = provider.generate("execute_step", {"description": pending.description, "task_prompt": session["prompt"], "assumptions": session["assumptions"]})
+        output, usage = await asyncio.to_thread(
+            provider.generate,
+            "execute_step",
+            {"description": pending.description, "task_prompt": session["prompt"], "assumptions": session["assumptions"]},
+        )
     except ProviderError as exc:
         raise provider_http_error(exc) from exc
     pending.status = StepStatus.COMPLETED
@@ -423,58 +441,17 @@ async def revise(session_id: str, request: RevisionRequest) -> dict:
         raise HTTPException(409, "Resolve the initial clarification before revising")
     if session.get("entrypoint") == "assistant" and session["status"] not in {"paused_at_boundary", "completed"}:
         raise HTTPException(409, "Pause at a step boundary before revising this task")
-    plan = ensure_plan(session)
-    # Every endpoint returns control at a discrete boundary; no generation runs in the background.
+    plan = await asyncio.to_thread(ensure_plan, session)
     try:
         provider = get_provider(get_settings())
-        operation_type = "full_regeneration" if request.strategy == "FULL_REGENERATION" else "revision_interpretation"
-        set_session_call_context(provider, session_id, InterfaceCondition(session["interface_condition"]), operation_type, session.get("scenario_id"), "revise")
-        if provider.name == "gemini":
-            interpretation, usage = provider.generate("revise", {"change_request": request.change_request, "known_constraint_tags": sorted({tag for step in plan.steps for tag in step.constraint_tags}), "known_steps": [{"step_id": step.id, "description": step.description, "constraint_tags": step.constraint_tags, "depends_on": step.depends_on} for step in plan.steps]})
-            request = RevisionRequest(change_request=request.change_request, changed_constraint_tags=interpretation["changed_constraint_tags"], directly_affected_step_ids=interpretation.get("directly_affected_step_ids", []), updated_constraints=interpretation["updated_constraints"], mapping_confident=interpretation["mapping_confident"], strategy=request.strategy)
-            session.setdefault("model_usage", []).extend(usage.call_records)
-        directly = ({step.id for step in plan.steps if set(step.constraint_tags) & set(request.changed_constraint_tags)} | (set(request.directly_affected_step_ids) & {step.id for step in plan.steps}))
-        from app.core.revision import downstream_closure
-        affected = set(step.id for step in plan.steps) if not request.mapping_confident or not directly or set(request.changed_constraint_tags) - {tag for step in plan.steps for tag in step.constraint_tags} or set(request.directly_affected_step_ids) - {step.id for step in plan.steps} else downstream_closure(plan, directly)
-        if request.strategy.value == "FULL_REGENERATION":
-            revised_prompt = f"{session['prompt']}\n\nRequested revision: {request.change_request}"
-            plan_payload = {"user_prompt": revised_prompt, "clarification_answers": request.updated_constraints,
-                            "complexity": session["analysis"]["complexity"]["label"],
-                            "revision_request": request.change_request,
-                            "initial_plan_snapshot": plan.model_dump(mode="json"),
-                            "instruction": "Regenerate the full plan from the original task and apply the requested changes. Do not preserve prior step outputs."}
-            if provider.name == "gemini":
-                set_session_call_context(provider, session_id, InterfaceCondition(session["interface_condition"]), "full_regeneration", session.get("scenario_id"), "plan")
-                regenerated_plan, usage = provider.generate("plan", plan_payload)
-                session.setdefault("model_usage", []).extend(_usage_records(usage))
-                revised_plan = TaskPlan.model_validate(regenerated_plan)
-            else:
-                from app.core.workflow import make_plan as deterministic_plan
-                fallback_plan = deterministic_plan(session["prompt"], True, revision_tags=request.changed_constraint_tags)
-                regenerated_plan, usage = provider.generate("plan", {**plan_payload, "plan":fallback_plan.model_dump(mode="json")})
-                session.setdefault("model_usage", []).extend(_usage_records(usage))
-                revised_plan = TaskPlan.model_validate(regenerated_plan)
-            for step in revised_plan.steps:
-                set_session_call_context(provider, session_id, InterfaceCondition(session["interface_condition"]), "full_regeneration", session.get("scenario_id"), "execute_step")
-                output, usage = provider.generate("execute_step", {"description":step.description, "task_prompt":revised_prompt,
-                    "change_request":request.change_request, "updated_constraints":request.updated_constraints,
-                    "upstream_outputs":{s.id:s.output_summary for s in revised_plan.steps if s.id in step.depends_on}})
-                step.status = StepStatus.COMPLETED
-                step.output_summary = output["summary"]
-                session.setdefault("model_usage", []).extend(_usage_records(usage))
-            summary = {"plan":revised_plan, "directly_affected":sorted(directly),
-                       "affected":sorted({step.id for step in plan.steps}), "preserved":[],
-                       "regenerated":[step.id for step in revised_plan.steps], "fallback":False,
-                       "preservation_ratio":0.0}
-        else:
-            outputs = {}
-            for step in plan.steps:
-                if step.id in affected:
-                    set_session_call_context(provider, session_id, InterfaceCondition(session["interface_condition"]), "selective_regeneration", session.get("scenario_id"), "execute_step")
-                    output, usage = provider.generate("execute_step", {"description": step.description, "task_prompt": session["prompt"], "change_request": request.change_request, "updated_constraints": request.updated_constraints, "upstream_outputs": {s.id: s.output_summary for s in plan.steps if s.id in step.depends_on}})
-                    outputs[step.id] = output["summary"]
-                    session.setdefault("model_usage", []).extend(_usage_records(usage))
-            summary = apply_revision(plan, request, regenerated_outputs=outputs)
+        summary, request, usage_records = await asyncio.to_thread(
+            execute_revision,
+            session,
+            plan,
+            request,
+            provider,
+        )
+        session.setdefault("model_usage", []).extend(usage_records)
     except ProviderError as exc:
         raise provider_http_error(exc) from exc
     session["plan"] = summary["plan"].model_dump(mode="json")
@@ -484,6 +461,8 @@ async def revise(session_id: str, request: RevisionRequest) -> dict:
     session["revision"]["change_request"] = request.change_request
     session["revision"]["updated_constraints"] = request.updated_constraints
     session["revision"]["strategy"] = request.strategy.value
+    session["revision"].setdefault("actual_strategy", "SELECTIVE_CONTINUATION")
+    session["revision"].setdefault("degenerate_selective", False)
     session["revision"]["elapsed_seconds"] = perf_counter() - revision_start
     from datetime import datetime, timezone
     session["completed_at"] = datetime.now(timezone.utc).isoformat()

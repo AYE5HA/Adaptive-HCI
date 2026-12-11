@@ -17,7 +17,7 @@
       <h1>Research console</h1>
       <p>Scenario fixtures, experimental conditions, diagnostics, and evaluation runs are available here.</p>
       <p class="demo-note">Mock runs are deterministic and simulated. They are not participant findings or provider-reported token usage.</p>
-      <p><a class="export-link" href="/api/research/sessions/export">Export timestamped interactive session events (CSV)</a></p>
+      <p class="muted">Session exports are disabled unless the server has <code>RESEARCH_EXPORT_TOKEN</code> configured. Authorised clients must send it in the <code>X-Research-Export-Token</code> header.</p>
     </section>
 
     <section class="panel" aria-labelledby="scenario-heading">

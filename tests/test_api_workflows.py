@@ -76,7 +76,7 @@ def test_gemini_step_event_matches_persisted_usage_with_unknown_tokens(client, m
                         {"id":"step_2", "description":"Prepare the summary", "depends_on":["step_1"]},
                         {"id":"step_3", "description":"Add a conclusion", "depends_on":["step_2"]}],
                     "critical_missing_fields":[], "optional_missing_fields":[], "assumptions":[],
-                    "material_interpretations":[], "interacting_constraints":[],
+                    "material_interpretations":[], "constraint_interactions":[],
                 }
                 return facts, usage
             assert operation == "execute_step"
@@ -123,7 +123,7 @@ def test_ordinary_complex_gemini_task_advances_without_manual_continue(client, m
                         {"id":"step_2","description":"Prepare materials","constraint_tags":["materials"],"depends_on":["step_1"]},
                         {"id":"step_3","description":"Write the follow-up","constraint_tags":["follow_up"],"depends_on":["step_2"]}],
                     "critical_missing_fields":[], "optional_missing_fields":[], "assumptions":[],
-                    "material_interpretations":[], "interacting_constraints":["a","b","c"]}, usage
+                    "material_interpretations":[], "constraint_interactions":[["a","b"]]}, usage
             assert operation == "execute_step"
             return {"summary":f"Completed {payload['description']}"}, usage
 
@@ -159,7 +159,7 @@ def test_assistant_pause_takes_effect_after_current_step_and_resumes(client, mon
                         {"id":"step_2","description":"Prepare materials","constraint_tags":["materials"],"depends_on":["step_1"]},
                         {"id":"step_3","description":"Write the follow-up","constraint_tags":["follow_up"],"depends_on":["step_2"]}],
                     "critical_missing_fields":[], "optional_missing_fields":[], "assumptions":[],
-                    "material_interpretations":[], "interacting_constraints":["a","b","c"]}, usage
+                    "material_interpretations":[], "constraint_interactions":[["a","b"]]}, usage
             if payload["description"] == "Draft the agenda":
                 self.first_step_started.set()
                 assert self.release_first_step.wait(5)
@@ -232,7 +232,7 @@ def test_adaptive_and_static_interface_conditions_are_independent(client):
 def test_h3_selective_and_full_regeneration_at_same_checkpoint(client, condition, expected_preserved):
     session = start(client, "S3-01")
     session = client.post(f"/api/sessions/{session['id']}/steps/next", json={}).json()
-    request = {"change_request":"Shorten the second session.","changed_constraint_tags":["session_2_duration"],"updated_constraints":{"session_2_duration":"30 minutes"},"mapping_confident":True}
+    request = {"change_request":"Shorten the second session.","changed_constraint_tags":["session_2_duration"],"updated_constraints":{"session_2_duration":"30 minutes"}}
     result = client.post(f"/api/sessions/{session['id']}/revise", json={**request,"strategy":condition}).json()
     assert result["revision"]["preserved"] == expected_preserved
     assert result["revision"]["fallback"] is False
@@ -242,7 +242,7 @@ def test_h3_selective_and_full_regeneration_at_same_checkpoint(client, condition
 def test_unknown_changed_tag_conservatively_regenerates_full_plan(client):
     session = start(client, "S3-01")
     session = client.post(f"/api/sessions/{session['id']}/steps/next", json={}).json()
-    request = {"change_request":"Change something unclear.","changed_constraint_tags":["not-known"],"mapping_confident":True}
+    request = {"change_request":"Change something unclear.","changed_constraint_tags":["not-known"]}
     result = client.post(f"/api/sessions/{session['id']}/revise", json=request).json()
     assert result["revision"]["fallback"] is True
     assert result["revision"]["preserved"] == []
@@ -307,13 +307,29 @@ def test_assistant_workflow_needs_only_prompt_and_routes_automatically(client):
     assert session["analysis"]["complexity"]["label"] in {"simple", "complex"}
 
 
-def test_interactive_session_events_and_controlled_export(client):
+def test_interactive_session_events_and_controlled_export(client, monkeypatch):
     session = client.post("/api/sessions", json={"prompt":"Prepare a clear summary."}).json()
     events = client.get(f"/api/sessions/{session['id']}").json()["events"]
     kinds = {event["kind"] for event in events}
     assert {"session_started", "initial_task_submitted", "presentation_selected"} <= kinds
     assert client.post(f"/api/sessions/{session['id']}/events", json={"kind":"pause_requested", "details":{"api_key":"do-not-store"}}).status_code == 200
-    exported = client.get("/api/research/sessions/export")
+    denied = client.get("/api/research/sessions/export")
+    assert denied.status_code == 503
+
+    from types import SimpleNamespace
+    monkeypatch.setattr(
+        "app.api.routes.get_settings",
+        lambda: SimpleNamespace(research_export_token="test-research-token"),
+    )
+    forbidden = client.get(
+        "/api/research/sessions/export",
+        headers={"X-Research-Export-Token": "wrong-token"},
+    )
+    assert forbidden.status_code == 403
+    exported = client.get(
+        "/api/research/sessions/export",
+        headers={"X-Research-Export-Token": "test-research-token"},
+    )
     assert exported.status_code == 200
     assert session["id"] in exported.text
     assert "pause_requested" in exported.text

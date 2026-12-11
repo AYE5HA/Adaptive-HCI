@@ -26,9 +26,11 @@ The interface presents task plans, steps, assumptions, and progress summaries. I
 
 ## Initial evaluation
 
-The primary live Gemini run completed 60 automated trial records using one application version. It exposed delivery and implementation gaps: clarification appeared in 4/6 intended cases; runtime complexity differed from authored labels in 3/12 scenarios and ambiguity was missed in 2/12; selective continuation succeeded in 0/6 assigned cases. The H3 fallback re-executed steps from a previous snapshot and was not equivalent to the full-regeneration baseline.
+The primary live Gemini run completed 60 automated trial records, but its historical results are not reproducible from this later reconstructed source package. The report recorded clarification in 4/6 intended cases and selective continuation in 0/6; the H3 fallback differed from the full-regeneration baseline.
 
-These are diagnostic system findings, not participant findings. There were no human participants; the quality scores were produced by the same configured Gemini model, and information-quantity measures are not perceived cognitive load. The earlier mixed-version Gemini run and mock fixture run are preserved separately and are not pooled. See [Evaluation and results](docs/evaluation.md).
+The H2 goal-alignment averages came from one shared plan rendered in three views, so they are not a valid measure of view effectiveness. H2 is reframed here as view-selection accuracy against reference labels, alongside information-quantity proxies. The repository's mock H2 runner is explicitly a gold-label fixture, not a classifier evaluation.
+
+These remain diagnostic system findings, not participant findings. The historical score generator used the same configured Gemini model for generation and judging. See [Evaluation and results](docs/evaluation.md) and [Reproducibility](docs/reproducibility.md).
 
 ## Repository layout
 
@@ -41,6 +43,12 @@ tests/                   Application and evaluation tests
 ```
 
 Evaluation outputs generated locally are written to `evaluation/outputs/` and ignored by Git. Condition keys, allocation files, condition-labelled raw trial records, provider-call logs, and the local SQLite database are intentionally not published. The public completed-run folder includes a condition-blinded manual-review packet with blank scoring fields.
+
+## Interface preview
+
+![Task assistant prototype UI, captured 8 December 2026](docs/images/task-assistant.jpg)
+
+This is an illustrative capture of the prototype interface, not a screenshot of the December 9 evaluated build.
 
 ## Run locally
 
@@ -72,8 +80,10 @@ python -m evaluation.run_evaluation --mock
 
 ## Reproducibility note
 
-The source package was assembled from the project files supplied for this repository. A few missing support modules (typed domain models, evaluation metrics/runner, package initializers, stylesheet, and environment example) were reconstructed to make the submitted modules coherent and testable. The included suite passes **66 tests**, but this repository is not a byte-for-byte snapshot of the application build used for the December 9 live Gemini runs. The recorded run outputs remain attached to their stated application versions; the reconstructed runner should not be used to claim exact reproduction of those runs.
+The source package was assembled from the project files supplied for this repository. A few missing support modules (typed domain models, evaluation metrics/runner, package initializers, stylesheet, and environment example) were reconstructed to make the submitted modules coherent and testable. The December 9 source build cannot be reconstructed byte-for-byte from the supplied material. The historical identifier `adaptivehci-5e48fd87e5a53ad2` is retained from its manifest; the hash algorithm that produced it was not recorded. Future runs write an explicit `APP_VERSION` supplied as a Git commit SHA. See [Reproducibility](docs/reproducibility.md). The task suite has since advanced to version 1.1; the old evaluation used version 1.0 and is kept separate.
 
 ## Project status
 
-The project is paused after the initial automated evaluation. The evidence identifies work needed on clarification delivery, runtime classification, and revision mapping before meaningful hypothesis comparisons can be made. Human-participant evaluation would be required before making claims about usability, perceived overload, or human performance.
+The project is paused after the initial automated evaluation. Current code changes address revision mapping, the complexity rubric, clarification interpretation, blocking provider calls, and export access. They have not yet been evaluated in a new live run. Human-participant evaluation remains necessary for claims about usability, perceived overload, or human performance.
+
+**Licensing:** No license file is included. The repository owner should choose a license before granting reuse rights.

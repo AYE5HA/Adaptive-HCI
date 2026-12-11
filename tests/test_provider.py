@@ -30,6 +30,7 @@ def fake_provider(responses):
     provider = object.__new__(GeminiProvider)
     provider.name = "gemini"
     provider.model = "gemini-test-model"
+    provider.temperature = 0.1
     provider._types = FakeTypes
     provider._client = SimpleNamespace(models=FakeModels(responses))
     provider.call_history = []
@@ -74,7 +75,7 @@ def test_revision_wire_schema_normalizes_constraint_pairs_to_existing_dict_schem
     schema = api_response_schema(RevisionInterpretation)
     assert schema["properties"]["updated_constraints"]["type"] == "array"
     assert "additionalProperties" not in schema["properties"]["updated_constraints"]
-    result = {"changed_constraint_tags":["session_duration"],"updated_constraints":[{"tag":"session_duration","value":"30 minutes"}],"mapping_confident":True,"explanation":"Mapped to the requested duration."}
+    result = {"changed_constraint_tags":["session_duration"],"updated_constraints":[{"tag":"session_duration","value":"30 minutes"}],"explanation":"Mapped to the requested duration."}
     provider = fake_provider([response(result, 12, 8, 20)])
     parsed, _usage = provider.generate("revise", {"change_request":"Shorten the session."})
     assert parsed["updated_constraints"] == {"session_duration":"30 minutes"}
@@ -147,3 +148,40 @@ def test_api_schema_omits_known_incompatible_array_keyword_but_local_schema_keep
     walk(api_response_schema(AnalysisFacts))
     with pytest.raises(ValidationError):
         AnalysisFacts.model_validate({"goals":[str(value) for value in range(9)],"proposed_steps":[{"id":"step_1","description":"Do the task"}]})
+
+def test_separate_judge_provider_uses_a_different_model_at_zero_temperature(monkeypatch):
+    from app.services.llm import gemini
+    from app.services.llm.factory import get_judge_provider
+
+    captured = {}
+
+    class CapturedProvider:
+        def __init__(self, api_key, model, **kwargs):
+            captured.update(api_key=api_key, model=model, **kwargs)
+
+    monkeypatch.setattr(gemini, "GeminiProvider", CapturedProvider)
+    settings = SimpleNamespace(
+        provider="gemini",
+        gemini_api_key="test-key",
+        gemini_model="task-model",
+        gemini_judge_model="independent-judge-model",
+    )
+    get_judge_provider(settings)
+    assert captured["model"] == "independent-judge-model"
+    assert captured["temperature"] == 0.0
+
+    settings.gemini_judge_model = "task-model"
+    with pytest.raises(ValueError, match="must differ"):
+        get_judge_provider(settings)
+
+
+def test_analysis_facts_reject_interaction_pairs_not_matching_declared_constraints():
+    from app.services.llm.gemini import AnalysisFacts
+
+    with pytest.raises(ValidationError, match="declared constraints"):
+        AnalysisFacts.model_validate({
+            "goals": ["Plan a workshop"],
+            "constraints": ["duration", "audience"],
+            "constraint_interactions": [["duration", "unknown"]],
+            "proposed_steps": [{"id": "step_1", "description": "Prepare the agenda"}],
+        })

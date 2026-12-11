@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Iterable
 
 from app.config import get_settings
-from app.core.revision import apply_revision, downstream_closure
+from app.core.revision import apply_revision, plan_revision
 from app.models.domain import RevisionRequest, StepStatus, TaskPlan, TaskStep
 from app.persistence.store import Store
 from app.services.llm.factory import get_provider
@@ -71,7 +71,10 @@ def preflight(suite: dict, hypotheses: set[str] | None = None,
     estimate = 0
     for item in plans:
         h = item["hypothesis"]
-        estimate += {"H1": 4, "H2": 2, "H3": 8}[h]
+        # Live H3 has a shared checkpoint, full-plan regeneration, a selective
+        # branch, and six separate judge calls. 100 is the upper bound for the
+        # current max-size 30-step plan, excluding retries/schema repair.
+        estimate += {"H1": 4, "H2": 2, "H3": 100}[h]
     return {"trial_records": len(plans), "estimated_provider_calls_without_retries": estimate,
             "hypotheses": sorted(hypotheses or {"H1", "H2", "H3"}),
             "scenario_count": len(_selected_scenarios(suite, scenario_ids))}
@@ -108,8 +111,8 @@ def simulate_mock(suite: dict, records: list[dict], run_id: str,
             "provider": "mock", "model": "deterministic-fixtures-v1",
             "participants": 0,
             "gold_labels": scenario["gold"],
-            "runtime_predictions": {"ambiguity": scenario["gold"]["ambiguity"],
-                                     "complexity": scenario["gold"]["complexity"]},
+            "runtime_predictions": None,
+            "runtime_prediction_source": "not_run_in_mock_fixture",
             "clarification": None,
             "clarification_interactions": {"count": 0, "metric_source": "simulated"},
             "corrective_turns": {"count": 0, "metric_source": "simulated_fixture_run; no participants"},
@@ -140,6 +143,7 @@ def simulate_mock(suite: dict, records: list[dict], run_id: str,
             rec.update({"clarification_condition": "WITHOUT_CLARIFICATION",
                         "interface_condition": condition,
                         "view": view,
+                        "view_selection_source": "synthetic_gold_fixture; not classifier output",
                         "displayed_output_text": displayed,
                         "interface_information": information_quantity(displayed, steps, controls),
                         "preserved_step_ids": [], "regenerated_step_ids": [],
@@ -203,10 +207,20 @@ def write_outputs(suite: dict, records: list[dict], run_id: str, provider: str,
 
     started = min((r.get("timestamp", utc_now()) for r in records), default=utc_now())
     finished = utc_now()
+    settings = get_settings()
+    judge_models = sorted({record["judge_model"] for record in records if record.get("judge_model")})
+    judge_temperatures = sorted({record["automated_quality_evaluation"].get("judge_temperature")
+                                 for record in records
+                                 if record.get("automated_quality_evaluation", {}).get("judge_temperature") is not None})
+    judge_repetitions = sorted({record["judge_repetitions"] for record in records if record.get("judge_repetitions")})
     metadata = {"record_type": "run_metadata", "run_id": run_id, "provider": provider,
                 "suite_version": suite.get("suite_version", "unknown"), "started_at": started,
                 "completed_at": finished, "trial_count": len(records), "record_count": len(records),
                 "completed_trials": len(records), "failed_trials": 0, "participants": 0,
+                "application_version": settings.app_version,
+                "judge_models": judge_models,
+                "judge_temperatures": judge_temperatures,
+                "judge_repetitions": judge_repetitions,
                 "status": "completed", "interpretation": "Automated scenario evaluation; no participant evidence."}
     with jsonl_path.open("w", encoding="utf-8") as f:
         f.write(json.dumps(metadata, ensure_ascii=False) + "\n")
@@ -288,35 +302,102 @@ def _h2_base_session_from_artifact(artifact: dict) -> dict:
     return artifact
 
 
-def _score_live_output(scenario: dict, output_text: str, evaluator) -> dict:
-    criteria = [{"criterion_id": f"constraint_{i:02d}", "criterion_text": text}
-                for i, text in enumerate(scenario.get("required_constraints", []), 1)]
-    parsed, usage = evaluator.generate("evaluate", {"criteria": criteria, "final_output": output_text})
-    indexed = {item["criterion_id"]: item for item in parsed.get("criteria", [])}
+def _score_live_output(
+    scenario: dict,
+    output_text: str,
+    evaluator,
+    *,
+    repetitions: int = 3,
+    context: dict | None = None,
+) -> dict:
+    """Score with a separate judge; use majority agreement across three calls."""
+    if repetitions != 3:
+        raise ValueError("The live rubric protocol currently requires exactly three judgements")
+    criteria = [
+        {"criterion_id": f"constraint_{i:02d}", "criterion_text": text}
+        for i, text in enumerate(scenario.get("required_constraints", []), 1)
+    ]
+    if not evaluator:
+        raise ValueError("A separate judge provider is required for live scoring")
+    samples = []
+    judge_usages = []
+    for repetition in range(repetitions):
+        call_context = {
+            **(context or {}),
+            "operation_type": "independent_rubric_judgement",
+            "parent_operation": f"evaluate_sample_{repetition + 1}",
+        }
+        _set_provider_context(evaluator, **call_context)
+        parsed, usage = evaluator.generate(
+            "evaluate",
+            {"criteria": criteria, "final_output": output_text},
+        )
+        samples.append(parsed)
+        judge_usages.append(usage)
+
+    indexed_samples = [
+        {item["criterion_id"]: item for item in sample.get("criteria", [])}
+        for sample in samples
+    ]
     scored = []
-    deterministic_checks = []
     answers: dict[str, bool | None] = {}
     lower_output = output_text.casefold()
     for criterion in criteria:
-        item = indexed.get(criterion["criterion_id"], {})
-        score = item.get("score", "UNSCORABLE")
-        evidence = item.get("evidence", "")
+        items = [sample.get(criterion["criterion_id"], {}) for sample in indexed_samples]
+        votes: dict[str, list[dict]] = defaultdict(list)
+        for item in items:
+            score = item.get("score", "UNSCORABLE")
+            if score not in {"SATISFIED", "PARTIALLY_SATISFIED", "NOT_SATISFIED", "UNSCORABLE"}:
+                score = "UNSCORABLE"
+            votes[score].append(item)
+        winner, winning_items = max(votes.items(), key=lambda pair: len(pair[1]))
+        score = winner if len(winning_items) >= 2 else "UNSCORABLE"
+        evidence = next((item.get("evidence", "") for item in winning_items if item.get("evidence")), "")
         evidence_verified = bool(evidence and evidence.casefold() in lower_output)
         if score in {"SATISFIED", "PARTIALLY_SATISFIED"} and not evidence_verified:
             score = "UNSCORABLE"
-        answers[criterion["criterion_id"]] = True if score == "SATISFIED" else False if score == "NOT_SATISFIED" else None
-        scored.append({**item, "criterion_id": criterion["criterion_id"], "criterion_text": criterion["criterion_text"],
-                       "score": score, "evidence_verified": evidence_verified})
-        if len(criterion["criterion_text"]) < 45:
-            phrase = criterion["criterion_text"].casefold()
-            deterministic_checks.append({"criterion_id": criterion["criterion_id"],
-                                         "exact_phrase_present": phrase in lower_output})
-    return {"criteria": scored, "summary": parsed.get("summary", ""),
-            "constraint_satisfaction": constraint_satisfaction(answers),
-            "deterministic_literal_checks": deterministic_checks,
-            "metric_source": "same_configured_model_rubric_evaluator_not_human_review",
-            "usage": {"input_tokens": getattr(usage, "input_tokens", None), "output_tokens": getattr(usage, "output_tokens", None),
-                      "total_tokens": getattr(usage, "total_tokens", None)}}
+        answers[criterion["criterion_id"]] = (
+            True if score == "SATISFIED"
+            else False if score == "NOT_SATISFIED"
+            else None
+        )
+        scored.append({
+            "criterion_id": criterion["criterion_id"],
+            "criterion_text": criterion["criterion_text"],
+            "score": score,
+            "evidence": evidence,
+            "evidence_verified": evidence_verified,
+            "vote_counts": {label: len(vote_items) for label, vote_items in votes.items()},
+        })
+
+    usage = {
+        "input_tokens": sum(u.input_tokens for u in judge_usages if u.input_tokens is not None)
+            if any(u.input_tokens is not None for u in judge_usages) else None,
+        "output_tokens": sum(u.output_tokens for u in judge_usages if u.output_tokens is not None)
+            if any(u.output_tokens is not None for u in judge_usages) else None,
+        "total_tokens": sum(u.total_tokens for u in judge_usages if u.total_tokens is not None)
+            if any(u.total_tokens is not None for u in judge_usages) else None,
+        "calls": len(judge_usages),
+    }
+    deterministic_checks = [
+        {
+            "criterion_id": criterion["criterion_id"],
+            "exact_phrase_present": criterion["criterion_text"].casefold() in lower_output,
+        }
+        for criterion in criteria if len(criterion["criterion_text"]) < 45
+    ]
+    return {
+        "criteria": scored,
+        "summary": samples[0].get("summary", ""),
+        "constraint_satisfaction": constraint_satisfaction(answers),
+        "deterministic_literal_checks": deterministic_checks,
+        "metric_source": "separate_judge_model_majority_of_three_not_human_review",
+        "judge_model": evaluator.model,
+        "judge_temperature": getattr(evaluator, "temperature", None),
+        "judge_repetitions": repetitions,
+        "usage": usage,
+        "_judge_usage_records": judge_usages,
+    }
 
 
 def _json_hash(value: object) -> str:
@@ -348,12 +429,25 @@ def _usage_sum(usages: list, exclude: set[int] | None = None) -> dict:
             "simulated_call_count": sum(1 for u in records if u.simulated)}
 
 
-def _run_live_h3(run_id: str, suite: dict, scenario: dict, provider, store: Store,
-                 condition_order_seed: str) -> list[dict]:
+def _run_live_h3(
+    run_id: str,
+    suite: dict,
+    scenario: dict,
+    provider,
+    store: Store,
+    condition_order_seed: str,
+    *,
+    judge_provider=None,
+) -> list[dict]:
     """Run the paired H3 branches from one completed, shared plan snapshot."""
     existing = [item for item in store.list_trials(run_id) if item.get("hypothesis") == "H3" and item.get("scenario_id") == scenario["id"] and item.get("record")]
     if len(existing) == 2:
         return [item["record"] for item in existing]
+
+    if judge_provider is None:
+        raise ValueError("A separate GEMINI_JUDGE_MODEL provider is required for live H3 scoring")
+    if judge_provider is provider or judge_provider.model == provider.model:
+        raise ValueError("The rubric judge must use a different model from the task generator")
 
     sid = scenario["id"]
     trial_ids = {"FULL_REGENERATION": f"H3:{sid}:FULL_REGENERATION",
@@ -390,13 +484,10 @@ def _run_live_h3(run_id: str, suite: dict, scenario: dict, provider, store: Stor
     request = RevisionRequest(change_request=change_request,
         changed_constraint_tags=interpretation.get("changed_constraint_tags", []),
         directly_affected_step_ids=interpretation.get("directly_affected_step_ids", []),
-        updated_constraints=interpretation.get("updated_constraints", {}),
-        mapping_confident=interpretation.get("mapping_confident", False))
-    directly = ({step.id for step in initial.steps if set(step.constraint_tags) & set(request.changed_constraint_tags)} |
-                set(request.directly_affected_step_ids))
-    unknown_tags = set(request.changed_constraint_tags) - {tag for step in initial.steps for tag in step.constraint_tags}
-    unknown_ids = set(request.directly_affected_step_ids) - {step.id for step in initial.steps}
-    fallback = (not request.mapping_confident or not directly or bool(unknown_tags) or bool(unknown_ids))
+        updated_constraints=interpretation.get("updated_constraints", {}))
+    mapping = plan_revision(initial, request)
+    directly = set(mapping["directly_affected"])
+    fallback = mapping["fallback"]
 
     outputs: dict[str, dict] = {}
     for condition in ["SELECTIVE_CONTINUATION", "FULL_REGENERATION"]:
@@ -428,7 +519,7 @@ def _run_live_h3(run_id: str, suite: dict, scenario: dict, provider, store: Stor
             actual = "FULL_REGENERATION_FALLBACK" if fallback_used else "FULL_REGENERATION"
             fallback_flag = fallback_used
         else:
-            affected = downstream_closure(branch, directly)
+            affected = set(mapping["affected"])
             for step in branch.steps:
                 if step.id in affected:
                     result, use = _call(provider, "execute_step", {"description": step.description,
@@ -442,17 +533,31 @@ def _run_live_h3(run_id: str, suite: dict, scenario: dict, provider, store: Stor
             revised = applied["plan"]
             preserved = applied["preserved"]
             regenerated = applied["regenerated"]
-            actual = "SELECTIVE_CONTINUATION"
+            actual = "DEGENERATE_SELECTIVE" if mapping["degenerate_selective"] else "SELECTIVE_CONTINUATION"
             fallback_flag = False
 
         output_text = "\n".join(step.output_summary or "" for step in revised.steps)
-        scored = _score_live_output(scenario, output_text, provider)
-        # Evaluator usage is captured in provider.call_history via _call-like capture.
-        if hasattr(provider, "call_history"):
-            last_call = provider.call_history[-1] if provider.call_history else None
-            # The actual evaluate call is performed inside _score_live_output; retain its ledger row.
-            if last_call and last_call not in calls:
-                calls.append(last_call)
+        judge_context = {
+            "run_id": run_id,
+            "scenario_id": sid,
+            "hypothesis": "H3",
+            "condition": condition,
+            "operation_type": "independent_rubric_judgement",
+        }
+        judge_calls_before = len(getattr(judge_provider, "call_history", []))
+        scored = _score_live_output(
+            scenario,
+            output_text,
+            judge_provider,
+            repetitions=3,
+            context=judge_context,
+        )
+        judge_usages = scored.pop("_judge_usage_records")
+        usages.extend(judge_usages)
+        judge_calls = list(getattr(judge_provider, "call_history", []))[judge_calls_before:]
+        for call in judge_calls:
+            if call not in calls:
+                calls.append(call)
         usage_summary = _usage_sum(usages)
         revision_usage = {"input_tokens": revision_use.input_tokens,
                           "output_tokens": revision_use.output_tokens,
@@ -460,15 +565,18 @@ def _run_live_h3(run_id: str, suite: dict, scenario: dict, provider, store: Stor
         record = {"run_id": run_id, "trial_id": trial_ids[condition], "scenario_id": sid,
                   "hypothesis": "H3", "condition": condition, "provider": provider.name,
                   "model": provider.model, "output_id": hashlib.sha256(f"{run_id}:{trial_ids[condition]}".encode()).hexdigest()[:16],
-                  "application_version": "current-working-tree", "initial_plan_hash": initial_hash,
+                  "application_version": get_settings().app_version, "initial_plan_hash": initial_hash,
                   "shared_snapshot_hash": checkpoint_hash, "branch_start_hash": branch_hash,
                   "branch_start_hash_matches": branch_hash == initial_hash,
                   "revision_request": change_request, "revision_usage": revision_usage,
                   "usage": usage_summary, "automated_quality_evaluation": scored,
+                  "judge_model": judge_provider.model, "judge_repetitions": 3,
                   "goal_alignment_score": scored["constraint_satisfaction"].get("score"),
                   "output_text": output_text, "preserved_step_ids": preserved,
                   "regenerated_step_ids": regenerated, "revision_fallback": fallback_flag,
                   "actual_strategy": actual,
+                  "degenerate_selective": bool(mapping["degenerate_selective"] and not fallback_used),
+                  "mapping_fallback_reason": mapping["fallback_reason"] if fallback_used else None,
                   "preservation_ratio": preservation_ratio([step.id for step in initial.steps], preserved),
                   "elapsed_metric_source": "local_system_processing; not participant time",
                   "condition_order_seed": condition_order_seed, "participants": 0}

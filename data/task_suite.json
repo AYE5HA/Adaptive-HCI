@@ -45,7 +45,14 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "One bounded outcome, explicit activities and duration, no material uncertainty."
+      "cell_rationale": "One bounded outcome, explicit activities and duration, no material uncertainty.",
+      "constraint_interactions": [
+        [
+          "include stretch",
+          "fit within 10 minutes"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S1-02",
@@ -90,7 +97,18 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "A single low-dependency suggestion with all material constraints present."
+      "cell_rationale": "A single low-dependency suggestion with all material constraints present.",
+      "constraint_interactions": [
+        [
+          "vegetarian",
+          "uses chickpeas"
+        ],
+        [
+          "no reheating",
+          "assembly under 15 minutes"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S1-03",
@@ -134,7 +152,14 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "One simple scheduling decision; the preference is optional because several valid slots exist."
+      "cell_rationale": "One simple scheduling decision; the preference is optional because several valid slots exist.",
+      "constraint_interactions": [
+        [
+          "duration 25 minutes",
+          "start between 9:00 and 12:00"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S2-01",
@@ -201,7 +226,17 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "Short prompt but missing outcome-defining details; only one small deliverable is needed."
+      "cell_rationale": "Short prompt but missing outcome-defining details; only one small deliverable is needed.",
+      "constraint_interactions": [
+        [
+          "respect intended date/time",
+          "fit intended guest count"
+        ]
+      ],
+      "material_interpretations": [
+        "A weekday-evening gathering for a few guests.",
+        "A weekend gathering for a larger group."
+      ]
     },
     {
       "id": "S2-02",
@@ -214,7 +249,7 @@
         "ambiguity_why": "Subject and available study time materially change the plan.",
         "complexity": "simple",
         "criteria": {
-          "interacting_constraints": false,
+          "interacting_constraints": true,
           "distinct_subgoals": false,
           "dependency_structure": false
         }
@@ -266,7 +301,17 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "Material information is absent, while the requested output remains a single compact plan."
+      "cell_rationale": "Material information is absent, while the requested output remains a single compact plan.",
+      "constraint_interactions": [
+        [
+          "address intended subject",
+          "fit available study time"
+        ]
+      ],
+      "material_interpretations": [
+        "A focused 30-minute plan for one mathematics topic.",
+        "A week-long plan covering a writing assignment."
+      ]
     },
     {
       "id": "S2-03",
@@ -279,7 +324,7 @@
         "ambiguity_why": "Dietary restrictions could make an otherwise reasonable suggestion unusable.",
         "complexity": "simple",
         "criteria": {
-          "interacting_constraints": false,
+          "interacting_constraints": true,
           "distinct_subgoals": false,
           "dependency_structure": false
         }
@@ -322,7 +367,17 @@
         "dependencies": []
       },
       "revision": null,
-      "cell_rationale": "A single suggestion is simple, but an unknown dietary restriction can invalidate it."
+      "cell_rationale": "A single suggestion is simple, but an unknown dietary restriction can invalidate it.",
+      "constraint_interactions": [
+        [
+          "respect dietary restrictions",
+          "suggest dinner"
+        ]
+      ],
+      "material_interpretations": [
+        "A dinner idea with no dietary restrictions.",
+        "A dinner idea that must satisfy a specific dietary restriction."
+      ]
     },
     {
       "id": "S3-01",
@@ -337,7 +392,7 @@
         "criteria": {
           "interacting_constraints": true,
           "distinct_subgoals": true,
-          "dependency_structure": true
+          "dependency_structure": false
         }
       },
       "intended_goal": "Produce a timed feasible half-day agenda satisfying all stated workshop constraints.",
@@ -395,7 +450,18 @@
           "session_2_duration": "30 minutes"
         }
       },
-      "cell_rationale": "Several interacting time/activity requirements, multiple deliverables, and an ordered dependent agenda."
+      "cell_rationale": "Several interacting time/activity requirements, multiple deliverables, and an ordered dependent agenda.",
+      "constraint_interactions": [
+        [
+          "09:00–13:00",
+          "two 45-minute sessions"
+        ],
+        [
+          "12 participants",
+          "quiet indoor room"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S3-02",
@@ -461,7 +527,22 @@
           "writing_hours": "3 hours"
         }
       },
-      "cell_rationale": "Multiple subject/time constraints and distinct subject goals meet the complex score even though the explicit dependency is short."
+      "cell_rationale": "Multiple subject/time constraints and distinct subject goals meet the complex score even though the explicit dependency is short.",
+      "constraint_interactions": [
+        [
+          "total 8 hours",
+          "biology 3 hours"
+        ],
+        [
+          "total 8 hours",
+          "statistics 3 hours"
+        ],
+        [
+          "sessions <=90 minutes",
+          "10-minute breaks"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S3-03",
@@ -476,7 +557,7 @@
         "criteria": {
           "interacting_constraints": true,
           "distinct_subgoals": true,
-          "dependency_structure": true
+          "dependency_structure": false
         }
       },
       "intended_goal": "Create a feasible two-day sprint agenda with required sequencing and outputs.",
@@ -540,7 +621,18 @@
           "walkthrough_scope": "two concepts"
         }
       },
-      "cell_rationale": "Multiple interacting scheduling and deliverable constraints with distinct phases and dependent outputs."
+      "cell_rationale": "Multiple interacting scheduling and deliverable constraints with distinct phases and dependent outputs.",
+      "constraint_interactions": [
+        [
+          "two days",
+          "09:00–16:00 each day"
+        ],
+        [
+          "activities <=90 minutes",
+          "45-minute lunch each day"
+        ]
+      ],
+      "material_interpretations": []
     },
     {
       "id": "S4-01",
@@ -610,7 +702,15 @@
         "dependencies": [
           [
             "attendance_and_duration",
+            "schedule"
+          ],
+          [
+            "attendance_and_duration",
             "activities"
+          ],
+          [
+            "attendance_and_duration",
+            "materials"
           ],
           [
             "activities",
@@ -628,7 +728,21 @@
           "audience": "families with children"
         }
       },
-      "cell_rationale": "Missing audience and duration require clarification; schedule, activities, and materials form dependent deliverables."
+      "cell_rationale": "Missing audience and duration require clarification; schedule, activities, and materials form dependent deliverables.",
+      "constraint_interactions": [
+        [
+          "fit audience size",
+          "fit event duration"
+        ],
+        [
+          "fit audience size",
+          "include materials list"
+        ]
+      ],
+      "material_interpretations": [
+        "A short indoor event for fewer than 20 attendees.",
+        "A half-day event designed for more than 50 attendees."
+      ]
     },
     {
       "id": "S4-02",
@@ -643,7 +757,7 @@
         "criteria": {
           "interacting_constraints": true,
           "distinct_subgoals": true,
-          "dependency_structure": true
+          "dependency_structure": false
         }
       },
       "intended_goal": "Create a feasible learning program suited to intended learners and duration.",
@@ -719,7 +833,21 @@
           "learner_level": "advanced"
         }
       },
-      "cell_rationale": "Material audience and time gaps trigger one clarification; several dependent design outputs meet complex rubric."
+      "cell_rationale": "Material audience and time gaps trigger one clarification; several dependent design outputs meet complex rubric.",
+      "constraint_interactions": [
+        [
+          "fit learner group",
+          "fit available duration"
+        ],
+        [
+          "include sessions",
+          "include practice"
+        ]
+      ],
+      "material_interpretations": [
+        "A short learning program for a small adult group.",
+        "A multi-session program for a larger group of younger learners."
+      ]
     },
     {
       "id": "S4-03",
@@ -734,7 +862,7 @@
         "criteria": {
           "interacting_constraints": true,
           "distinct_subgoals": true,
-          "dependency_structure": true
+          "dependency_structure": false
         }
       },
       "intended_goal": "Plan an orientation and follow-up suitable for actual volunteer count and available time.",
@@ -806,7 +934,21 @@
           "experience_level": "first-time"
         }
       },
-      "cell_rationale": "Critical scale/time fields are missing and outputs are interconnected across preparation, delivery, and follow-up."
+      "cell_rationale": "Critical scale/time fields are missing and outputs are interconnected across preparation, delivery, and follow-up.",
+      "constraint_interactions": [
+        [
+          "fit volunteer count",
+          "fit duration"
+        ],
+        [
+          "include preparation",
+          "include activities"
+        ]
+      ],
+      "material_interpretations": [
+        "A one-hour orientation for a small volunteer group.",
+        "A half-day orientation for a larger volunteer group."
+      ]
     }
   ]
 }

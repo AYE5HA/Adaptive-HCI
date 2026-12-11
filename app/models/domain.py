@@ -112,14 +112,27 @@ class TaskSpec(BaseModel):
     optional_missing_fields: list[str] = Field(default_factory=list, max_length=30)
     assumptions: list[str] = Field(default_factory=list, max_length=30)
     material_interpretations: list[str] = Field(default_factory=list, max_length=30)
+    constraint_interactions: list[list[str]] = Field(default_factory=list, max_length=40)
     complexity: ComplexityAssessment
     ambiguity: Ambiguity
 
     @model_validator(mode="after")
-    def ambiguity_follows_critical_gaps(self):
-        expected = Ambiguity.AMBIGUOUS if self.critical_missing_fields else Ambiguity.CLEAR
+    def validate_analysis_evidence(self):
+        available = set(self.constraints)
+        for pair in self.constraint_interactions:
+            if len(pair) != 2 or pair[0] == pair[1]:
+                raise ValueError("Each constraint interaction must contain two distinct constraints")
+            if not set(pair) <= available:
+                raise ValueError("Constraint interaction entries must match declared constraints")
+        if len(self.material_interpretations) >= 2 and not self.critical_missing_fields:
+            raise ValueError("Materially different interpretations require critical fields to clarify")
+        expected = (
+            Ambiguity.AMBIGUOUS
+            if len(self.material_interpretations) >= 2
+            else Ambiguity.CLEAR
+        )
         if self.ambiguity != expected:
-            raise ValueError("Ambiguity must follow the presence of critical missing fields")
+            raise ValueError("Ambiguity must follow at least two materially different interpretations")
         return self
 
 
@@ -128,7 +141,6 @@ class RevisionRequest(BaseModel):
     changed_constraint_tags: list[str] = Field(default_factory=list, max_length=40)
     directly_affected_step_ids: list[str] = Field(default_factory=list, max_length=30)
     updated_constraints: dict[str, str] = Field(default_factory=dict, max_length=40)
-    mapping_confident: bool = False
     strategy: RevisionStrategy = RevisionStrategy.SELECTIVE_CONTINUATION
 
     @model_validator(mode="after")

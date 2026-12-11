@@ -28,8 +28,8 @@ The paper-by-paper discussion is in [Literature and design rationale](literature
 
 Ambiguity and complexity are treated as separate task properties.
 
-- **Ambiguity:** Is information missing or unclear in a way that could materially change the result?
-- **Complexity:** Does the task involve interacting constraints, multiple dependent stages, or sequential dependencies that make a structured plan useful?
+- **Ambiguity:** Do at least two materially different plausible plans remain? Critical missing fields identify the details that distinguish those interpretations and should be clarified.
+- **Complexity:** Does the task include explicit interactions between constraints, at least three distinct user-valued subgoals, or a genuine dependency branch where a step has at least two prerequisites or at least two downstream dependants? A simple linear chain does not count as dependency branching.
 
 This produces a 2×2 task-state matrix:
 
@@ -105,11 +105,11 @@ The prototype contains revision and dependency-handling code paths. However, the
 
 ## Hypotheses and intended comparisons
 
-The following are the comparisons the research is designed to examine. They describe the intended experimental contrasts; they should not be read as a claim that every contrast was delivered successfully in the initial live run.
+The following are the comparisons the research is designed to examine. They describe intended contrasts; they should not be read as a claim that every contrast was delivered successfully in the initial live run. In a controlled H1 condition, the assigned clarification intervention is taken from authored scenario fields to ensure treatment delivery; runtime ambiguity prediction is recorded separately and compared with the scenario reference label.
 
 - **H1 — Clarification:** Compare a focused clarification step with starting without that clarification for the same materially ambiguous task. The intended question is whether clarification improves initial goal alignment and reduces later correction.
-- **H2 — Complexity adaptation:** Compare complexity-aware presentation with fixed presentation conditions, including static-compact and static-structured views. The intended question is whether adapting the visible structure reduces unnecessary interaction and information while maintaining task quality.
-- **H3 — Mid-task revision:** Compare selective continuation with full regeneration after the same intent change at the same revision checkpoint. The intended question is whether selective continuation can reduce unnecessary regeneration while maintaining task quality.
+- **H2 — View selection:** Compare the view selected by the ambiguity/complexity policy with the reference view implied by the scenario's independently checked task label. Report view-selection accuracy and information-quantity proxies (such as displayed words, steps, and controls). Do not use plan-level goal alignment as an outcome when all views render the same plan. Whether the view improves human experience requires a participant study.
+- **H3 — Mid-task revision:** Compare selective continuation with full regeneration after the same intent change at the same revision checkpoint. Both arms must use the same full-plan regeneration procedure whenever selective mapping fails. If the downstream closure covers every step, report `DEGENERATE_SELECTIVE`, not a successful selective-continuation case.
 
 These are hypotheses to investigate, not established findings.
 
@@ -120,6 +120,8 @@ The amount of information displayed can be measured with system-level proxies su
 **Perceived information overload requires a human-participant measure.** No such measure was collected in the reported automated evaluation.
 
 ## Scope and implementation boundary
+
+The current task suite is version 1.1. Its complexity rubric uses explicit interacting-constraint pairs, at least three distinct subgoals, and actual dependency branch points. A linear dependency chain alone does not satisfy the dependency criterion. The annotations are single-author reference labels and need independent review. The reported December 9 evaluation used suite version 1.0 and must not be described as testing the revised 1.1 rubric.
 
 The reported evaluation operationalised task complexity. It did not establish a separate user-complexity model.
 

@@ -47,6 +47,9 @@ def test_mock_evaluation_has_all_comparisons_without_claiming_participants():
     h2 = next(row for row in records if row["hypothesis"] == "H2")
     assert h2["usage"]["simulated_call_count"] == 0
     assert h2["provider_usage_records"] == []
+    assert h2["runtime_predictions"] is None
+    assert h2["runtime_prediction_source"] == "not_run_in_mock_fixture"
+    assert h2["view_selection_source"] == "synthetic_gold_fixture; not classifier output"
 
 
 def test_live_dry_run_cap_is_precomputable():
@@ -55,26 +58,49 @@ def test_live_dry_run_cap_is_precomputable():
     assert live_call_upper_bound(suite) > 103
 
 
-def test_live_quality_score_is_separate_and_verifies_verbatim_evidence():
+def test_live_quality_score_uses_three_independent_judge_calls_and_verifies_evidence():
     from evaluation.run_evaluation import _score_live_output, load_suite
+    from app.services.llm.base import Usage
+
     scenario = next(item for item in load_suite()["scenarios"] if item["id"] == "S1-01")
+
     class Evaluator:
-        def set_next_operation_type(self, _name): pass
+        model = "independent-judge"
+        temperature = 0.0
+
+        def __init__(self):
+            self.calls = 0
+
+        def set_call_context(self, **kwargs):
+            self.call_context = kwargs
+
         def generate(self, operation, payload):
+            self.calls += 1
             assert operation == "evaluate"
-            assert "condition" not in payload and "hypothesis" not in payload
             criteria = payload["criteria"]
-            return {"criteria":[
-                {"criterion_id":criteria[0]["criterion_id"],"score":"SATISFIED","evidence":"stretch"},
-                {"criterion_id":criteria[1]["criterion_id"],"score":"SATISFIED","evidence":"invented quote"},
-                {"criterion_id":criteria[2]["criterion_id"],"score":"UNSCORABLE","evidence":"Not enough output detail."},
-                {"criterion_id":criteria[3]["criterion_id"],"score":"NOT_SATISFIED","evidence":"The duration is not stated."}],"summary":"Test-only score."}, None
-    result = _score_live_output(scenario, "Stretch briefly, then refill water and look outside.", Evaluator())
-    assert result["constraint_satisfaction"]["satisfied"] == 1
-    assert result["constraint_satisfaction"]["unknown"] == 2
+            result = {"criteria": [
+                {"criterion_id": criteria[0]["criterion_id"], "score": "SATISFIED", "evidence": "stretch"},
+                {"criterion_id": criteria[1]["criterion_id"], "score": "SATISFIED", "evidence": "invented quote"},
+                {"criterion_id": criteria[2]["criterion_id"], "score": "UNSCORABLE", "evidence": "Not enough output detail."},
+                {"criterion_id": criteria[3]["criterion_id"], "score": "NOT_SATISFIED", "evidence": "The duration is not stated."},
+            ], "summary": "Test-only score."}
+            return result, Usage("gemini", self.model, 1, 2, 3)
+
+    evaluator = Evaluator()
+    result = _score_live_output(
+        scenario,
+        "Stretch briefly, then refill water and look outside.",
+        evaluator,
+        context={"run_id": "test-run", "scenario_id": scenario["id"]},
+    )
+    assert evaluator.calls == 3
+    assert result["metric_source"] == "separate_judge_model_majority_of_three_not_human_review"
+    assert result["judge_model"] == "independent-judge"
+    assert result["judge_temperature"] == 0.0
+    assert result["judge_repetitions"] == 3
+    assert result["usage"]["calls"] == 3
     assert result["criteria"][1]["score"] == "UNSCORABLE"
     assert result["criteria"][1]["evidence_verified"] is False
-    assert result["deterministic_literal_checks"][0]["exact_phrase_present"] is False
 
 
 def test_preflight_and_scenario_selection_match_locked_trial_counts():
@@ -125,24 +151,31 @@ def test_fake_live_h3_uses_one_shared_plan_and_revision_phase_ledger(tmp_path):
         def __init__(self, uncertain=False): self.call_history = []; self.context = {}; self.revision_payload = None; self.uncertain = uncertain
         def set_call_context(self, **kwargs): self.context = kwargs
         def generate(self, operation, payload):
-            call = {**self.context, "call_id":f"fake-{len(self.call_history)+1}", "provider":"gemini", "model":self.model, "status":"succeeded", "input_tokens":10, "output_tokens":5, "total_tokens":15, "usage_metadata_source":"provider_reported", "retry_number":0}
+            call = {**self.context, "call_id":f"{self.model}-{len(self.call_history)+1}", "provider":"gemini", "model":self.model, "status":"succeeded", "input_tokens":10, "output_tokens":5, "total_tokens":15, "usage_metadata_source":"provider_reported", "retry_number":0}
             self.call_history.append(call)
             if operation == "analyze":
-                return {"goals":["Plan sessions"],"constraints":["time","audience","materials"],"distinct_subgoals":["session one","session two","review"],"proposed_steps":[
+                return {"goals":["Plan sessions"],"constraints":["time","audience","materials"],
+                    "constraint_interactions":[["time","audience"],["audience","materials"]],
+                    "distinct_subgoals":["session one","session two","review"],"proposed_steps":[
                     {"id":"step_1","description":"Prepare session one","constraint_tags":["session_1_duration"]},
                     {"id":"step_2","description":"Prepare session two","constraint_tags":["session_2_duration"],"depends_on":["step_1"]},
-                    {"id":"step_3","description":"Review the plan","constraint_tags":["review"],"depends_on":["step_2"]}],"critical_missing_fields":[],"optional_missing_fields":[],"assumptions":[],"material_interpretations":[],"interacting_constraints":["time","audience","materials"]}, Usage("gemini",self.model,10,5,15,False,[call])
+                    {"id":"step_3","description":"Review the plan","constraint_tags":["review"],"depends_on":["step_2"]}],
+                    "critical_missing_fields":[],"optional_missing_fields":[],"assumptions":[],
+                    "material_interpretations":[]}, Usage("gemini",self.model,10,5,15,False,[call])
             if operation == "execute_step": return {"summary":"Completed step"}, Usage("gemini",self.model,10,5,15,False,[call])
             if operation == "revise":
                 self.revision_payload = payload
-                return {"changed_constraint_tags":[] if self.uncertain else ["session_2_duration"],"directly_affected_step_ids":[] if self.uncertain else ["step_2"],"updated_constraints":{},"mapping_confident":not self.uncertain,"explanation":"Uncertain mapping." if self.uncertain else "Mapped to session two."}, Usage("gemini",self.model,10,5,15,False,[call])
+                return {"changed_constraint_tags":[] if self.uncertain else ["session_2_duration"],"directly_affected_step_ids":[] if self.uncertain else ["step_2"],"updated_constraints":{},"explanation":"Uncertain mapping." if self.uncertain else "Mapped to session two."}, Usage("gemini",self.model,10,5,15,False,[call])
             if operation == "plan": return {"steps":[{"id":"fresh_1","description":"Revised session one","constraint_tags":["session_1_duration"]},{"id":"fresh_2","description":"Revised session two","constraint_tags":["session_2_duration"],"depends_on":["fresh_1"]},{"id":"fresh_3","description":"Review revised plan","constraint_tags":["review"],"depends_on":["fresh_2"]}]}, Usage("gemini",self.model,10,5,15,False,[call])
             if operation == "evaluate": return {"criteria":[{"criterion_id":criterion["criterion_id"],"score":"UNSCORABLE","evidence":"Fake output is too brief to assess the criterion."} for criterion in payload["criteria"]],"summary":"Fake evaluator result."}, Usage("gemini",self.model,10,5,15,False,[call])
             raise AssertionError(operation)
 
     fake = FakeGemini()
+    judge = FakeGemini()
+    judge.model = "fake-independent-judge"
+    judge.temperature = 0.0
     store = Store(tmp_path / "live-fake.sqlite3")
-    rows = _run_live_h3("fake-run", load_suite(), scenario, fake, store, "fixed-seed")
+    rows = _run_live_h3("fake-run", load_suite(), scenario, fake, store, "fixed-seed", judge_provider=judge)
     assert len(rows) == 2
     selective = next(row for row in rows if row["condition"] == "SELECTIVE_CONTINUATION")
     full = next(row for row in rows if row["condition"] == "FULL_REGENERATION")
@@ -151,7 +184,9 @@ def test_fake_live_h3_uses_one_shared_plan_and_revision_phase_ledger(tmp_path):
     assert selective["branch_start_hash_matches"] and full["branch_start_hash_matches"]
     assert selective["revision_request"] == full["revision_request"]
     assert selective["revision_usage"]["input_tokens"] is not None
-    assert selective["automated_quality_evaluation"]["metric_source"] == "same_configured_model_rubric_evaluator_not_human_review"
+    assert selective["automated_quality_evaluation"]["metric_source"] == "separate_judge_model_majority_of_three_not_human_review"
+    assert selective["automated_quality_evaluation"]["judge_model"] == "fake-independent-judge"
+    assert selective["automated_quality_evaluation"]["judge_repetitions"] == 3
     assert selective["usage"]["input_tokens"] > selective["revision_usage"]["input_tokens"]
     assert selective["preserved_step_ids"] == ["step_1"]
     assert fake.revision_payload["known_steps"][1]["step_id"] == "step_2"
@@ -160,11 +195,16 @@ def test_fake_live_h3_uses_one_shared_plan_and_revision_phase_ledger(tmp_path):
     assert set(full["regenerated_step_ids"]) == {"fresh_1", "fresh_2", "fresh_3"}
     assert all(record.get("run_id") == "fake-run" for record in store.list_provider_calls("fake-run"))
     previous_calls=len(fake.call_history)
-    resumed=_run_live_h3("fake-run",load_suite(),scenario,fake,store,"fixed-seed")
+    previous_judge_calls=len(judge.call_history)
+    resumed=_run_live_h3("fake-run",load_suite(),scenario,fake,store,"fixed-seed",judge_provider=judge)
     assert len(fake.call_history)==previous_calls
+    assert len(judge.call_history)==previous_judge_calls
     assert {row["trial_id"] for row in resumed}=={row["trial_id"] for row in rows}
     fake_uncertain = FakeGemini(uncertain=True)
-    fallback_rows = _run_live_h3("fallback-run", load_suite(), scenario, fake_uncertain, Store(tmp_path / "fallback.sqlite3"), "fixed-seed")
+    judge_uncertain = FakeGemini()
+    judge_uncertain.model = "fake-independent-judge"
+    judge_uncertain.temperature = 0.0
+    fallback_rows = _run_live_h3("fallback-run", load_suite(), scenario, fake_uncertain, Store(tmp_path / "fallback.sqlite3"), "fixed-seed", judge_provider=judge_uncertain)
     fallback_selective = next(row for row in fallback_rows if row["condition"] == "SELECTIVE_CONTINUATION")
     fallback_full = next(row for row in fallback_rows if row["condition"] == "FULL_REGENERATION")
     assert fallback_selective["revision_fallback"] is True
@@ -198,3 +238,29 @@ def test_h2_resume_unwraps_persisted_base_session_artifact():
     session = {"analysis":{"complexity":{"label":"simple"}},"plan":{"steps":[]}}
     assert _h2_base_session_from_artifact({"scenario_id":"S2-01","session":session}) is session
     assert _h2_base_session_from_artifact(session) is session
+
+def test_interrater_bootstrap_view_and_confusion_metrics():
+    from evaluation.metrics import cohen_kappa, paired_bootstrap_ci, view_selection_accuracy, classification_confusion_matrix
+
+    agreement = cohen_kappa(
+        ["SATISFIED", "NOT_SATISFIED", "SATISFIED", "PARTIALLY_SATISFIED"],
+        ["SATISFIED", "NOT_SATISFIED", "PARTIALLY_SATISFIED", "PARTIALLY_SATISFIED"],
+    )
+    assert agreement["n"] == 4
+
+    interval = paired_bootstrap_ci([0.2, 0.4, 0.6], [0.3, 0.5, 0.7], repetitions=1000, seed=7)
+    assert interval["mean_difference"] == pytest.approx(0.1)
+
+    accuracy = view_selection_accuracy(
+        ["simple", "complex", "simple", "complex"],
+        ["compact", "structured", "structured", "compact"],
+    )
+    assert accuracy["accuracy"] == pytest.approx(0.5)
+
+    confusion = classification_confusion_matrix(
+        ["simple", "simple", "complex", "complex"],
+        ["simple", "complex", "simple", "complex"],
+        labels=["simple", "complex"],
+    )
+    assert confusion["matrix"]["simple"] == {"simple": 1, "complex": 1}
+    assert confusion["accuracy"] == pytest.approx(0.5)

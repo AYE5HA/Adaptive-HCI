@@ -11,7 +11,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from app.models.domain import TaskPlan, TaskStep
 from app.services.llm.base import Usage
@@ -54,7 +54,15 @@ class AnalysisFacts(BaseModel):
     optional_missing_fields: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     material_interpretations: list[str] = Field(default_factory=list)
-    interacting_constraints: list[str] = Field(default_factory=list)
+    constraint_interactions: list[list[str]] = Field(default_factory=list, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_constraint_interactions(self):
+        available = set(self.constraints)
+        for pair in self.constraint_interactions:
+            if len(pair) != 2 or pair[0] == pair[1] or not set(pair) <= available:
+                raise ValueError("Constraint interactions must be pairs of distinct declared constraints")
+        return self
 
 
 class StepOutput(BaseModel):
@@ -65,7 +73,6 @@ class RevisionInterpretation(BaseModel):
     changed_constraint_tags: list[str] = Field(default_factory=list)
     directly_affected_step_ids: list[str] = Field(default_factory=list)
     updated_constraints: dict[str, str] = Field(default_factory=dict)
-    mapping_confident: bool
     explanation: str = Field(min_length=1, max_length=500)
 
 
@@ -82,10 +89,10 @@ class AutomatedEvaluation(BaseModel):
 
 SCHEMAS: dict[str, type[BaseModel]] = {"analyze": AnalysisFacts, "plan": TaskPlan, "execute_step": StepOutput, "revise": RevisionInterpretation, "evaluate": AutomatedEvaluation}
 INSTRUCTIONS = {
-    "analyze": "Extract goals, independently testable constraints, distinct user-valued subgoals, critical and optional missing information, safe assumptions, and a concise proposed TaskStep list with genuine dependencies. Count outcomes the user would recognize as separate deliverables as subgoals; do not count implementation stages or paraphrases of one outcome. List each independently testable constraint separately, and include a constraint in interacting_constraints only when satisfying it changes how another constraint can be satisfied. Use depends_on only for real prerequisite relationships; do not turn a flat list into a serial workflow. Mark only outcome-changing gaps as critical, including audience, scale, duration, or learner/participant context when different plausible values would materially change the result. Do not infer a complexity label; Python applies the transparent rubric. Do not expose private reasoning.",
+    "analyze": "Extract goals, independently testable constraints, explicit constraint_interactions, distinct user-valued subgoals, critical and optional missing information, material_interpretations, safe assumptions, and a concise proposed TaskStep list with genuine dependencies. Each constraint_interactions entry must be a pair of two distinct strings that exactly match entries in constraints; include a pair only when satisfying either constraint changes how the other can be satisfied. Do not infer interactions merely because several constraints are present. Count outcomes the user would recognize as separate deliverables as subgoals; do not count implementation stages or paraphrases. Use depends_on only for genuine prerequisites, not merely because steps can be placed in sequence. Mark outcome-changing missing fields as critical. material_interpretations must list concise, materially different plausible plans for the user's request, not paraphrases or different wordings of one plan. Include at least two interpretations only when the output would materially differ, and identify the critical field or fields that distinguish them. Ambiguity is present only when there are at least two materially different plausible plans. If there are two or more material interpretations, critical_missing_fields must contain the detail(s) that distinguish them so the interface can ask a focused question. Do not infer a complexity or ambiguity label; Python applies the rubric. Do not expose private reasoning.\n\nFew-shot examples:\n- S4-01: 'Plan a community event with a schedule, activities, and a basic materials list.' Critical fields: expected attendee count and event duration. Material interpretations: a small short event for a handful of attendees; a large half-day event for a community group. The schedule and material quantities change materially between these plans.\n- S4-03: 'Create a volunteer orientation plan with preparation, activities, and a follow-up checklist.' Critical fields: volunteer count and available duration. Material interpretations: a short orientation for a small volunteer group; a half-day orientation for a larger group. Group format and activity design change between these plans.\n- S2-01: 'Plan a small get-together for me.' Critical fields: date/time and guest count. Material interpretations: a weekday evening for a few guests; a weekend gathering for a larger group.",
     "plan": "Return a concise valid task plan. Use stable step IDs, constraint tags, only genuine dependencies, and brief user-facing actions. No private reasoning.",
     "execute_step": "Return only a short user-facing action summary/result. Do not provide private chain-of-thought.",
-    "revise": "Map the user's change to known constraint tags and directly affected step IDs only when the supplied step description and tags genuinely match. Return updated_constraints as an array of objects, each with tag and value strings. Identify only directly affected step IDs; the application adds downstream dependencies. Never select a step merely to avoid fallback. If mapping is uncertain, the requested constraint is not represented, or no direct step match exists, return empty mappings and set mapping_confident false.",
+    "revise": "Map the user's change to known constraint tags and directly affected step IDs using the supplied descriptions, tags, and dependencies. Return updated_constraints as an array of objects, each with tag and value strings. Identify only directly affected steps; the application adds downstream dependants. Return empty mappings when there is no defensible match. Do not emit a confidence score or guess a step to avoid an empty mapping.",
     "evaluate": "Evaluate each supplied criterion against only the final output. Return exactly one entry for each criterion_id. Use SATISFIED only when the output explicitly supports the requirement; PARTIALLY_SATISFIED when it addresses but weakens it; NOT_SATISFIED when contradicted or absent; UNSCORABLE only when the output is insufficient to judge. For SATISFIED or PARTIALLY_SATISFIED, evidence must be a short verbatim quote copied from the final output. For NOT_SATISFIED or UNSCORABLE, explain what is missing without inventing evidence. Do not infer anything not present. Do not score the system, interface, hypothesis, or experimental condition.",
 }
 
@@ -190,7 +197,7 @@ def _retry_after_seconds(exc: Exception) -> float | None:
 class GeminiProvider:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, timeout_ms: int = 30000, call_budget: CallBudget | None = None, max_attempts: int = 3):
+    def __init__(self, api_key: str, model: str, timeout_ms: int = 30000, call_budget: CallBudget | None = None, max_attempts: int = 3, temperature: float = 0.1):
         if not api_key:
             raise ProviderError("authentication", "Gemini mode requires GEMINI_API_KEY in the server environment.")
         if not model:
@@ -199,6 +206,9 @@ class GeminiProvider:
         from google.genai import types
 
         self.model = model
+        if not 0.0 <= temperature <= 2.0:
+            raise ValueError("temperature must be between 0 and 2")
+        self.temperature = temperature
         self._types = types
         # SDK retries are disabled so every actual HTTP attempt is visible and budgeted here.
         self._client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_ms, retry_options=types.HttpRetryOptions(attempts=1)))
@@ -215,7 +225,7 @@ class GeminiProvider:
         self.call_context = {key: value for key, value in context.items() if key in allowed}
 
     def _generation_config(self, operation: str, retry_number: int) -> dict[str, Any]:
-        return {**DEFAULT_GENERATION_CONFIG, "operation": operation, "retry_number": retry_number, "schema_repair": retry_number > 0}
+        return {**DEFAULT_GENERATION_CONFIG, "temperature": self.temperature, "operation": operation, "retry_number": retry_number, "schema_repair": retry_number > 0}
 
     def _invoke(self, operation: str, payload: dict[str, Any], retry_number: int = 0) -> tuple[dict, dict]:
         schema_type = SCHEMAS[operation]
@@ -224,7 +234,7 @@ class GeminiProvider:
             prompt += "\n\nThe previous output failed validation. Correct these issues without adding unsupported details: Return a complete response matching the requested schema."
         config_snapshot = self._generation_config(operation, retry_number)
         config = self._types.GenerateContentConfig(
-            temperature=DEFAULT_GENERATION_CONFIG["temperature"],
+            temperature=self.temperature,
             top_p=DEFAULT_GENERATION_CONFIG["top_p"],
             max_output_tokens=DEFAULT_GENERATION_CONFIG["max_output_tokens"],
             response_mime_type="application/json",

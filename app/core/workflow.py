@@ -20,35 +20,22 @@ def analyze_prompt(prompt: str, scenario: dict | None = None, provider=None) -> 
         assumptions = facts["assumptions"]
         interpretations = facts["material_interpretations"]
         constraints = facts["constraints"]
-        interacting_constraints = facts["interacting_constraints"]
+        constraint_interactions = facts["constraint_interactions"]
         subgoals = facts["distinct_subgoals"]
         goals = facts["goals"]
         proposed_steps = proposed.steps
-        depth, branches = dependency_evidence(proposed)
+        _, branch_points = dependency_evidence(proposed)
     elif scenario:
         critical = scenario["critical_missing_fields"]
         optional = scenario["optional_missing_fields"]
         assumptions = scenario["assumptions"]
-        interpretations = ["Different audience sizes or durations could change the plan."] if critical else []
+        interpretations = scenario.get("material_interpretations", [])
         constraints = scenario["required_constraints"]
-        interacting_constraints = constraints
+        constraint_interactions = scenario.get("constraint_interactions", [])
         subgoals = scenario["expected_plan"]["features"]
         goals = [scenario["intended_goal"]]
         proposed_steps = []
-        # Derive predictions from scenario evidence, never from the gold label.
-        edges = scenario["expected_plan"].get("dependencies", [])
-        nodes = {node for edge in edges for node in edge}
-        parents = {node: set() for node in nodes}
-        for source, target in edges:
-            parents.setdefault(target, set()).add(source)
-        def chain_length(node: str, visiting: set[str] | None = None) -> int:
-            visiting = visiting or set()
-            if node in visiting:
-                return 0
-            previous = parents.get(node, set())
-            return 1 + max((chain_length(parent, visiting | {node}) for parent in previous), default=0)
-        depth = max((chain_length(node) for node in nodes), default=0)
-        branches = len(edges)
+        _, branch_points = dependency_branch_evidence(scenario["expected_plan"].get("dependencies", []))
     else:
         critical = []
         if not any(cue in text for cue in ["for ", "with ", "between ", "under ", "by "]):
@@ -56,37 +43,82 @@ def analyze_prompt(prompt: str, scenario: dict | None = None, provider=None) -> 
                 critical = ["audience or scope", "available time or duration"]
         optional = ["preferred style"]
         assumptions = ["Use a practical default where optional preferences are not specified."]
-        interpretations = ["Different scopes or durations could change the result."] if critical else []
-        constraints = [segment for segment in text.replace(" and ", ";").split(";") if segment.strip()]
-        interacting_constraints = constraints
+        interpretations = (
+            [f"A plan that assumes {critical[0]}.", f"A materially different plan that assumes another value for {critical[0]}."]
+            if critical else []
+        )
+        constraints = [segment.strip() for segment in text.replace(" and ", ";").split(";") if segment.strip()]
+        constraint_interactions = []
         subgoals = [w for w in ["schedule", "materials", "activities", "follow-up", "budget", "agenda"] if w in text]
         goals = [prompt.strip()]
         proposed_steps = []
-        depth = 3 if len(subgoals) >= 3 and any(w in text for w in ["after", "before", "then", "first"]) else 0
-        branches = 0
-    complexity = assess_complexity(interacting_constraints=interacting_constraints, distinct_subgoals=subgoals, dependency_depth=depth, dependent_branches=branches)
-    spec = make_task_spec(prompt, goals=goals, constraints=constraints, distinct_subgoals=subgoals, proposed_steps=proposed_steps, critical_missing_fields=critical, optional_missing_fields=optional, assumptions=assumptions, material_interpretations=interpretations, complexity=complexity)
+        branch_points = 0
+    complexity = assess_complexity(
+        constraint_interactions=constraint_interactions,
+        distinct_subgoals=subgoals,
+        dependency_branch_points=branch_points,
+    )
+    spec = make_task_spec(
+        prompt, goals=goals, constraints=constraints,
+        constraint_interactions=constraint_interactions,
+        distinct_subgoals=subgoals, proposed_steps=proposed_steps,
+        critical_missing_fields=critical, optional_missing_fields=optional,
+        assumptions=assumptions, material_interpretations=interpretations,
+        complexity=complexity,
+    )
     return {"task_spec": spec, "matrix_cell": matrix_cell(spec), "usage_records": list(getattr(provider, "call_history", [])) if provider else []}
 
 
-def dependency_evidence(plan: TaskPlan) -> tuple[int, int]:
-    """Derive chain depth and terminal dependent branches from validated plan edges."""
-    by_id = {step.id: step for step in plan.steps}
-    children = {step.id: set() for step in plan.steps}
-    for step in plan.steps:
-        for parent in step.depends_on:
-            children[parent].add(step.id)
+def dependency_branch_evidence(edges: list[list[str]]) -> tuple[int, int]:
+    """Return longest dependency depth and actual DAG branch points."""
+    nodes = {node for edge in edges for node in edge}
+    parents = {node: set() for node in nodes}
+    children = {node: set() for node in nodes}
+    for source, target in edges:
+        parents.setdefault(target, set()).add(source)
+        children.setdefault(source, set()).add(target)
+        parents.setdefault(source, set())
+        children.setdefault(target, set())
 
-    def depth(step_id: str, visiting: set[str] | None = None) -> int:
+    def depth(node: str, visiting: set[str] | None = None) -> int:
         visiting = visiting or set()
-        if step_id in visiting:
+        if node in visiting:
             return 0
-        downstream = children[step_id]
-        return 1 + max((depth(child, visiting | {step_id}) for child in downstream), default=0)
+        return 1 + max(
+            (depth(child, visiting | {node}) for child in children.get(node, set())),
+            default=0,
+        )
 
-    max_depth = max((depth(step.id) for step in plan.steps), default=0)
-    terminal_branches = sum(bool(step.depends_on) and not children[step.id] for step in plan.steps)
-    return max_depth, terminal_branches
+    max_depth = max((depth(node) for node in nodes), default=0)
+    branch_points = sum(
+        len(parents.get(node, set())) >= 2 or len(children.get(node, set())) >= 2
+        for node in nodes
+    )
+    return max_depth, branch_points
+
+
+def dependency_evidence(plan: TaskPlan) -> tuple[int, int]:
+    """Derive depth for diagnostics and true branching for the complexity rubric."""
+    edges = [[parent, step.id] for step in plan.steps for parent in step.depends_on]
+    return dependency_branch_evidence(edges)
+
+
+def _default_clarification_field(field: str) -> dict:
+    """Return field-appropriate choices; unknown fields stay free text."""
+    key = field.casefold()
+    if any(term in key for term in ("attendee", "guest", "volunteer", "participant", "learner", "audience")):
+        options = ["1–5", "6–15", "16–30", "More than 30"]
+    elif any(term in key for term in ("duration", "available time", "time horizon", "time budget")):
+        options = ["30 minutes", "1 hour", "2 hours", "Half day"]
+    elif any(term in key for term in ("date", "when", "time window")):
+        options = ["Today", "This week", "This weekend", "Flexible"]
+    elif any(term in key for term in ("subject", "topic")):
+        options = ["Maths", "Writing", "Science"]
+    elif "diet" in key:
+        options = ["No restrictions", "Vegetarian", "Other restrictions"]
+    else:
+        options = []
+    return {"field": field, "options": options, "custom_allowed": True}
 
 
 def clarification_card(analysis: dict, scenario: dict | None = None, *, controlled_fields: list[str] | None = None) -> dict | None:
@@ -94,12 +126,22 @@ def clarification_card(analysis: dict, scenario: dict | None = None, *, controll
     missing = controlled_fields if controlled_fields is not None else spec.critical_missing_fields
     if not missing:
         return None
-    fields = scenario["clarification_options"] if scenario and controlled_fields is not None else scenario["clarification_options"] if scenario else [{"field": field, "options": ["Small scope", "Medium scope", "Flexible"], "custom_allowed": True} for field in missing[:3]]
-    if not fields:
-        fields = [{"field": field, "options": ["Small scope", "Medium scope", "Flexible"], "custom_allowed": True} for field in missing[:3]]
+    if scenario and controlled_fields is not None:
+        fields = scenario.get("clarification_options") or [_default_clarification_field(field) for field in missing[:3]]
+    elif scenario and scenario.get("clarification_options"):
+        fields = scenario["clarification_options"]
+    else:
+        fields = [_default_clarification_field(field) for field in missing[:3]]
     labels = [item["field"].replace("_", " ") for item in fields[:3]]
     question = "To tailor this task, could you share " + (", and ".join(labels) if len(labels) > 1 else labels[0]) + "?"
-    return {"title": "A quick clarification", "question": question, "fields": fields[:3], "skip_label": "Skip and continue", "assumptions": scenario["assumptions"] if controlled_fields is not None and scenario else spec.assumptions}
+    assumptions = scenario["assumptions"] if controlled_fields is not None and scenario else spec.assumptions
+    return {
+        "title": "A quick clarification",
+        "question": question,
+        "fields": fields[:3],
+        "skip_label": "Skip and continue",
+        "assumptions": assumptions,
+    }
 
 
 def make_plan(prompt: str, complex_task: bool, answers: dict[str, str] | None = None, provider=None, revision_tags: list[str] | None = None) -> TaskPlan:

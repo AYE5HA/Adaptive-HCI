@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.core.policy import ClarificationCondition, InterfaceCondition
 from app.core.revision import apply_revision, downstream_closure
-from app.core.workflow import apply_clarification, create_session, make_plan
+from app.core.workflow import analyze_prompt, apply_clarification, clarification_card, create_session, make_plan
 from app.models.domain import RevisionRequest, TaskPlan, TaskStep
 
 
@@ -64,7 +64,7 @@ def test_h1_controlled_clarification_is_independent_of_runtime_model_classificat
         call_history = []
         def generate(self, operation, payload):
             assert operation == "analyze"
-            facts = {"goals":["Plan a group activity"],"constraints":[],"distinct_subgoals":["one activity"],"proposed_steps":[{"id":"step_1","description":"Prepare an activity","constraint_tags":["activity"]}],"critical_missing_fields":[],"optional_missing_fields":["audience"],"assumptions":[],"material_interpretations":[],"interacting_constraints":[]}
+            facts = {"goals":["Plan a group activity"],"constraints":[],"distinct_subgoals":["one activity"],"proposed_steps":[{"id":"step_1","description":"Prepare an activity","constraint_tags":["activity"]}],"critical_missing_fields":[],"optional_missing_fields":["audience"],"assumptions":[],"material_interpretations":[],"constraint_interactions":[]}
             return facts, Usage("gemini", self.model, None, None, None, False, [])
 
     item = scenario("S4-01")
@@ -74,18 +74,18 @@ def test_h1_controlled_clarification_is_independent_of_runtime_model_classificat
     assert session["status"] == "awaiting_clarification"
 
 
-def test_revision_can_map_step_ids_without_weakening_unknown_mapping_fallback():
+def test_revision_ignores_unknown_ids_when_a_valid_step_mapping_remains():
     plan = TaskPlan(steps=[
         TaskStep(id="step_1", description="independent", constraint_tags=["scope"], status="completed", output_summary="keep"),
         TaskStep(id="step_2", description="changed", constraint_tags=["timing"], status="completed", output_summary="old"),
         TaskStep(id="step_3", description="depends", depends_on=["step_2"], constraint_tags=["review"], status="completed", output_summary="old review"),
     ])
-    mapped = apply_revision(plan, RevisionRequest(change_request="Change the session length", directly_affected_step_ids=["step_2"], mapping_confident=True), regenerated_outputs={"step_2":"new","step_3":"new review"})
+    mapped = apply_revision(plan, RevisionRequest(change_request="Change the session length", directly_affected_step_ids=["step_2", "unknown"], changed_constraint_tags=["timing", "unknown_tag"]), regenerated_outputs={"step_2":"new","step_3":"new review"})
     assert mapped["fallback"] is False
     assert mapped["directly_affected"] == ["step_2"]
     assert mapped["preserved"] == ["step_1"]
     assert mapped["plan"].steps[0].output_summary == "keep"
-    unknown = apply_revision(plan, RevisionRequest(change_request="Change", directly_affected_step_ids=["missing"], mapping_confident=True))
+    unknown = apply_revision(plan, RevisionRequest(change_request="Change", directly_affected_step_ids=["missing"]))
     assert unknown["fallback"] is True
     assert len(unknown["regenerated"]) == 3
 
@@ -98,7 +98,7 @@ def test_revision_changed_tag_matches_downstream_and_preserves_other_outputs():
         TaskStep(id="step_4", description="extras", constraint_tags=["extras"], status="completed", output_summary="untouched"),
     ])
     assert downstream_closure(plan, {"step_2"}) == {"step_2", "step_3"}
-    result = apply_revision(plan, RevisionRequest(change_request="Change the time", changed_constraint_tags=["time"], mapping_confident=True), regenerated_outputs={"step_2":"new schedule","step_3":"new check"})
+    result = apply_revision(plan, RevisionRequest(change_request="Change the time", changed_constraint_tags=["time"]), regenerated_outputs={"step_2":"new schedule","step_3":"new check"})
     assert result["directly_affected"] == ["step_2"]
     assert result["regenerated"] == ["step_2", "step_3"]
     assert result["preserved"] == ["step_1", "step_4"]
@@ -108,10 +108,40 @@ def test_revision_changed_tag_matches_downstream_and_preserves_other_outputs():
     assert revised_by_id["step_2"].output_summary == "new schedule"
 
 
-def test_uncertain_or_unknown_revision_uses_full_regeneration():
+def test_linear_closure_is_recorded_as_degenerate_selective():
+    plan = TaskPlan(steps=[
+        TaskStep(id="a", description="A", constraint_tags=["start"]),
+        TaskStep(id="b", description="B", constraint_tags=["middle"], depends_on=["a"]),
+        TaskStep(id="c", description="C", constraint_tags=["end"], depends_on=["b"]),
+    ])
+    result = apply_revision(
+        plan,
+        RevisionRequest(change_request="Change the first condition", changed_constraint_tags=["start"]),
+    )
+    assert result["fallback"] is False
+    assert result["degenerate_selective"] is True
+    assert result["preserved"] == []
+    assert set(result["affected"]) == {"a", "b", "c"}
+
+
+def test_empty_or_unmatched_revision_uses_full_regeneration_fallback():
     plan = make_plan("complex", True)
-    uncertain = apply_revision(plan, RevisionRequest(change_request="Something changed", changed_constraint_tags=[], mapping_confident=False))
-    assert uncertain["fallback"] is True
-    assert uncertain["regenerated"] == [step.id for step in plan.steps]
-    unknown = apply_revision(plan, RevisionRequest(change_request="Change", changed_constraint_tags=["not-known"], mapping_confident=True))
+    empty = apply_revision(plan, RevisionRequest(change_request="Something changed"))
+    assert empty["fallback"] is True
+    assert empty["fallback_reason"] == "no_valid_mapping"
+    assert empty["regenerated"] == [step.id for step in plan.steps]
+    unknown = apply_revision(plan, RevisionRequest(change_request="Change", changed_constraint_tags=["not-known"]))
     assert unknown["fallback"] is True
+
+def test_clarification_defaults_match_field_types_and_allow_free_text():
+    analysis = analyze_prompt("Plan a workshop")
+    card = clarification_card(
+        analysis,
+        controlled_fields=["available time or duration", "audience size", "unclassified detail"],
+    )
+    assert card is not None
+    fields = {field["field"]: field for field in card["fields"]}
+    assert fields["available time or duration"]["options"] == ["30 minutes", "1 hour", "2 hours", "Half day"]
+    assert fields["audience size"]["options"] == ["1–5", "6–15", "16–30", "More than 30"]
+    assert fields["unclassified detail"]["options"] == []
+    assert fields["unclassified detail"]["custom_allowed"] is True
