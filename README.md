@@ -82,8 +82,5 @@ python -m evaluation.run_evaluation --mock
 
 The source package was assembled from the project files supplied for this repository. A few missing support modules (typed domain models, evaluation metrics/runner, package initializers, stylesheet, and environment example) were reconstructed to make the submitted modules coherent and testable. The December 9 source build cannot be reconstructed byte-for-byte from the supplied material. The historical identifier `adaptivehci-5e48fd87e5a53ad2` is retained from its manifest; the hash algorithm that produced it was not recorded. Future runs write an explicit `APP_VERSION` supplied as a Git commit SHA. See [Reproducibility](docs/reproducibility.md). The task suite has since advanced to version 1.1; the old evaluation used version 1.0 and is kept separate.
 
-## Project status
-
-The project is paused after the initial automated evaluation. Current code changes address revision mapping, the complexity rubric, clarification interpretation, blocking provider calls, and export access. They have not yet been evaluated in a new live run. Human-participant evaluation remains necessary for claims about usability, perceived overload, or human performance.
 
 **Licensing:** No license file is included. The repository owner should choose a license before granting reuse rights.
