@@ -13,12 +13,10 @@ from app.services.llm.base import Usage
 
 @pytest.fixture
 def client(tmp_path):
-    routes._sessions.clear()
     routes._execution_tasks.clear()
     routes._store = Store(tmp_path / "sessions.sqlite3")
     with TestClient(app) as test_client:
         yield test_client
-    routes._sessions.clear()
     routes._execution_tasks.clear()
     routes._store = None
 
@@ -46,7 +44,6 @@ def test_simple_clear_full_mock_workflow_and_persistence(client):
     completed = client.post(f"/api/sessions/{session['id']}/steps/next", json={}).json()
     assert completed["status"] == "completed"
     assert completed["plan"]["steps"][0]["output_summary"].startswith("SIMULATED DEMO RESPONSE")
-    routes._sessions.pop(session["id"])
     restored = client.get(f"/api/sessions/{session['id']}").json()
     assert restored["status"] == "completed"
     event = next(event for event in restored["events"] if event["kind"] == "step_completed")
@@ -90,7 +87,6 @@ def test_gemini_step_event_matches_persisted_usage_with_unknown_tokens(client, m
     completed = wait_for_session(client, session_id)
     assert completed["status"] == "completed"
 
-    routes._sessions.pop(session_id)
     restored = client.get(f"/api/sessions/{session_id}").json()
     event = next(event for event in restored["events"] if event["kind"] == "step_completed")
     usage_record = restored["model_usage"][-1]
